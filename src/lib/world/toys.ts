@@ -3,6 +3,7 @@ import { ZoneId } from './zones';
 /** Everything in the realm that reacts to being poked. */
 export const TOYS = [
   { id: 'slime', zone: 'arena', name: 'Fling the slime', hint: 'It follows you everywhere. Grab it and let go.' },
+  { id: 'king', zone: 'arena', name: 'Greet the king', hint: 'That is me, walking behind my slimes.' },
   { id: 'gong', zone: 'arena', name: 'Ring the gong', hint: 'Left of the arena gate.' },
   { id: 'chest', zone: 'arena', name: 'Open the chest', hint: 'Right of the arena gate.' },
   { id: 'orb', zone: 'arena', name: 'Turn the sky', hint: 'The sun and moon can be pressed.' },

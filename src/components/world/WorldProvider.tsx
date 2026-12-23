@@ -33,6 +33,8 @@ const WorldProvider = ({ children }: { children: ReactNode }) => {
   const [latest, setLatest] = useState<ToyId | null>(null);
   const [soundOn, setSoundOn] = useState(false);
 
+  const foundRef = useRef(found);
+
   const isNight = resolvedTheme !== 'light';
   const themeRef = useRef({ isNight, setTheme });
   themeRef.current = { isNight, setTheme };
@@ -84,6 +86,7 @@ const WorldProvider = ({ children }: { children: ReactNode }) => {
           });
         },
       });
+      engineRef.current.setFound(foundRef.current);
       syncCamera(true);
     });
     return () => {
@@ -94,6 +97,11 @@ const WorldProvider = ({ children }: { children: ReactNode }) => {
   }, [reducedMotion, syncCamera]);
 
   useEffect(() => engineRef.current?.setNight(isNight), [isNight]);
+
+  useEffect(() => {
+    foundRef.current = found;
+    engineRef.current?.setFound(found);
+  }, [found]);
 
   useEffect(() => {
     let queued = 0;

@@ -6,13 +6,13 @@ import { useWorld } from './world/world-context';
 const SkillsSection = () => {
   const { burstAt } = useWorld();
   return (
-    <Stage id="skills" zone="forge" className="min-h-[150svh]">
+    <Stage id="skills" zone="forge" className="flex min-h-[125svh] items-center justify-center pb-0">
       <AnimatedTechStack />
-      <div className="relative mx-auto max-w-4xl px-4 pt-[16svh] sm:px-6">
-        <div className="pixel-panel rise p-5 sm:p-8">
+      <div className="relative w-full max-w-3xl px-4 py-24 sm:px-6">
+        <div className="pixel-panel rise p-5 sm:p-7">
           <h2 className="font-display text-4xl sm:text-5xl">Inventory</h2>
           <p className="mt-2 text-muted-foreground">
-            Languages, frameworks and tools I've worked with. The loose ones floating about can be popped.
+            Languages, frameworks and tools I've worked with. Click the loose ones floating around to pop them.
           </p>
           {techStacks.map((stack) => (
             <div key={stack.category} className="mt-6">
@@ -26,7 +26,7 @@ const SkillsSection = () => {
                       className="slot"
                     >
                       <img src={tech.placeholder} alt="" className="logo-tile" loading="lazy" />
-                      <span className="w-full truncate text-xs">{tech.name}</span>
+                      <span className="w-full text-xs leading-tight">{tech.name}</span>
                     </button>
                   </li>
                 ))}

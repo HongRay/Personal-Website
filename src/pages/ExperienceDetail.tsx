@@ -1,6 +1,7 @@
 import { Calendar, ExternalLink, MapPin } from 'lucide-react';
 import { useLocation, useParams } from 'react-router-dom';
 import DetailLayout, { BulletList, TagList } from '@/components/DetailLayout';
+import SitePreview from '@/components/SitePreview';
 import { experiencesDetails } from '@/lib/information/experience';
 import { chapters } from '@/lib/information/journey';
 
@@ -41,6 +42,7 @@ const ExperienceDetail = () => {
       </header>
 
       <p className="mt-7 whitespace-pre-line leading-relaxed text-muted-foreground">{experience.description}</p>
+      {experience.preview && <SitePreview preview={experience.preview} className="mt-6" />}
       {experience.link && (
         <a href={experience.link.href} target="_blank" rel="noopener noreferrer" className="pixel-button mt-6">
           {experience.link.label}<ExternalLink className="h-4 w-4" aria-hidden="true" />

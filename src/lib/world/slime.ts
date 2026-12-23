@@ -2,6 +2,10 @@ import { Ctx, rect } from './draw';
 
 const GRAVITY = 760;
 const REACH = 16;
+const EDGE = 14;
+const HOP_SECONDS = 0.4;
+/** How quickly it changes its place on screen, in pixels a second. */
+const STEP_SPEED = 80;
 
 const SKINS = [
   ['#14356b', '#2563b8', '#3f8fe8', '#8cc8ff', '#e6f6ff'],
@@ -15,6 +19,8 @@ export class Slime {
   vx = 0;
   vy = 0;
   held = false;
+  /** Dropping in for the very first time. */
+  private arriving = true;
   scale = 1;
   private squash = 0;
   private squashVelocity = 0;
@@ -30,6 +36,7 @@ export class Slime {
 
   grab() {
     this.held = true;
+    this.arriving = false;
     this.vx = this.vy = 0;
   }
 
@@ -45,35 +52,52 @@ export class Slime {
     this.vy = Math.max(-560, Math.min(420, vy));
   }
 
+  /** Goes straight to its place, for readers who prefer less motion. */
+  settle(x: number, ground: number) {
+    if (this.held || Math.abs(x - this.x) < 40) return;
+    this.arriving = false;
+    this.x = x;
+    this.y = ground;
+    this.vx = this.vy = 0;
+  }
+
   jump(power = 210) {
     this.vy = -power;
     this.squashVelocity = 6;
   }
 
   /** Returns the impact speed when it lands hard enough to kick up dust. */
-  update(dt: number, ground: number, left: number, right: number, home: number, gravity = 1): number {
+  update(dt: number, ground: number, left: number, right: number, home: number, strolling: number, gravity = 1): number {
     this.blink -= dt;
     if (this.blink < -0.12) this.blink = 1.5 + Math.random() * 3;
     this.squashVelocity += (-this.squash * 210 - this.squashVelocity * 11) * dt;
     this.squash += this.squashVelocity * dt;
     if (this.held) return 0;
 
-    // The camera left it behind: rejoin from the edge of the screen.
-    const margin = 26;
-    if (this.x < left - 60) this.x = left - margin;
-    if (this.x > right + 60) this.x = right + margin;
+    if (this.arriving) this.x = home;
+    else this.x = Math.max(left + EDGE, Math.min(right - EDGE, this.x));
 
     this.vy += GRAVITY * gravity * dt;
     this.x += this.vx * dt;
     this.y += this.vy * dt;
     if (this.x < left + 12 && this.vx < 0) this.vx *= -0.7;
     if (this.x > right - 12 && this.vx > 0) this.vx *= -0.7;
-    if (Math.abs(this.vx) > 4) this.facing = Math.sign(this.vx);
+    if (!strolling && Math.abs(this.vx) > 4) this.facing = Math.sign(this.vx);
     if (this.y < ground) return 0;
 
+    this.arriving = false;
     const impact = this.vy;
     this.y = ground;
     this.vx *= 0.72;
+    const away = home - this.x;
+    if (strolling || Math.abs(away) > 40) {
+      // Bounce along with the reader, each hop drifting towards its place in the parade.
+      this.vx = Math.max(-STEP_SPEED, Math.min(STEP_SPEED, away / HOP_SECONDS));
+      if (strolling) this.facing = Math.sign(strolling);
+      this.vy = -130 - Math.random() * 45;
+      this.squashVelocity = 6;
+      return impact;
+    }
     if (impact > 130) {
       this.vy = -impact * 0.42;
       this.squashVelocity = Math.min(9, impact / 45);
@@ -83,11 +107,9 @@ export class Slime {
     this.vx *= 0.8;
     this.nextHop -= dt;
     if (this.nextHop <= 0) {
-      const away = home - this.x;
-      const far = Math.abs(away) > 60;
-      this.nextHop = far ? 0.12 : 1.2 + Math.random() * 2.4;
-      this.vx = far ? Math.sign(away) * 105 : (Math.random() - 0.5) * 70;
-      this.vy = far ? -170 : -120;
+      this.nextHop = 1.2 + Math.random() * 2.4;
+      this.vx = (Math.random() - 0.5) * 70;
+      this.vy = -120;
       this.squashVelocity = 5;
     }
     return 0;

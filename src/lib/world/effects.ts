@@ -55,8 +55,11 @@ export interface Frame {
   light: Uint32Array;
 }
 
-export const spawnEffect = (name: EffectName, options: EffectOptions) =>
-  createFx(EFFECTS[name], options) as unknown as Effect;
+/** Unset options are dropped first: pixelfx would let an undefined palette replace its default. */
+export const spawnEffect = (name: EffectName, options: EffectOptions) => {
+  const given = Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined));
+  return createFx(EFFECTS[name], given) as unknown as Effect;
+};
 
 /** Draws effects into one shared pixel buffer, then onto the scene. */
 export class EffectLayer {

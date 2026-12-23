@@ -1,4 +1,6 @@
 import { ZoneId } from '@/lib/world/zones';
+import { dtTerminalPreview, Preview } from './experience';
+import { Photo, photos } from './photos';
 
 /** The chapters the home page walks through before the full list of roles. */
 export interface Chapter {
@@ -10,7 +12,9 @@ export interface Chapter {
   title: string;
   role: string;
   body: string;
-  points: string[];
+  points?: string[];
+  photo?: Photo;
+  preview?: Preview;
   link?: { label: string; href: string };
 }
 
@@ -22,6 +26,7 @@ export const chapters: Chapter[] = [
     status: 'Day job',
     title: 'Rohde & Schwarz',
     role: 'Technical Sales / Application Engineer',
+    photo: photos.work,
     body: 'Signals are invisible until something goes wrong with them. My job is to understand what a customer is trying to measure, then help them measure it.',
     points: [
       'Turn technical requirements into setups that work on the bench',
@@ -37,11 +42,7 @@ export const chapters: Chapter[] = [
     title: 'DT Terminal',
     role: 'Web, iOS and Android',
     body: 'A trading platform with live charts, a journal, a tick-level backtester and trade replay. I lead the development, from the charting engine room to the app in your pocket.',
-    points: [
-      'One product across the web, iOS and Android',
-      'Live charts, journal, backtester and replay in one place',
-      'Built for traders who want to learn from their own decisions',
-    ],
+    preview: dtTerminalPreview,
     link: { label: 'Visit DT Terminal', href: 'https://www.thedtterminal.com' },
   },
   {
@@ -49,8 +50,9 @@ export const chapters: Chapter[] = [
     zone: 'academy',
     side: 'left',
     status: 'Client work',
-    title: 'Tuition centre CRM',
-    role: 'Developer',
+    title: 'Good School Learning Hub',
+    role: 'CRM Developer',
+    photo: { src: '/web/good-school-logo.webp', caption: 'Good School Learning Hub logo', fit: 'contain' },
     body: 'A CRM tool for a tuition centre. The interesting part was never the database. It was learning how the centre really runs, and building around that.',
     points: [
       'Shaped around how the centre works day to day',

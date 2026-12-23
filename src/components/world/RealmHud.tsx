@@ -2,23 +2,41 @@ import { Volume2, VolumeX } from 'lucide-react';
 import { TOYS } from '@/lib/world/toys';
 import { ZONE_IDS, ZONE_LABELS } from '@/lib/world/zones';
 import QuestLog from './QuestLog';
+import { useTravel } from './use-travel';
 import { useWorld } from './world-context';
 
-/** The status bar along the bottom of the screen. */
+/** The status bar along the bottom of the screen. Its segments jump between zones. */
 const RealmHud = () => {
   const { zone, found, latest, soundOn, toggleSound } = useWorld();
+  const travel = useTravel();
   const reached = ZONE_IDS.indexOf(zone);
   const latestToy = TOYS.find((toy) => toy.id === latest);
 
   return (
     <aside aria-label="Journey status" className="hud">
-      <p className="min-w-0 truncate font-bold sm:w-44">{ZONE_LABELS[zone]}</p>
-      <div className="hidden flex-1 items-center gap-1 sm:flex" aria-hidden="true">
+      <nav aria-label="Jump to a place" className="order-first flex w-full items-center sm:order-none sm:w-auto sm:flex-1">
         {ZONE_IDS.map((id, i) => (
-          <span key={id} className={`h-2 flex-1 ${i <= reached ? 'bg-highlight' : 'bg-muted'}`} />
+          <button
+            key={id}
+            type="button"
+            onClick={() => travel(id)}
+            aria-label={ZONE_LABELS[id]}
+            aria-current={id === zone ? 'step' : undefined}
+            className="group relative flex h-6 flex-1 items-center px-0.5 sm:h-11"
+          >
+            <span
+              className={`h-2 w-full transition-[height] duration-100 group-hover:h-5 group-hover:bg-highlight ${
+                i <= reached ? 'bg-highlight' : 'bg-muted'
+              } ${id === zone ? 'h-4' : ''}`}
+            />
+            <span className="pointer-events-none absolute bottom-full left-1/2 mb-2 hidden -translate-x-1/2 whitespace-nowrap border-4 border-border bg-card px-2 py-1 text-sm font-medium group-hover:block group-focus-visible:block">
+              {ZONE_LABELS[id]}
+            </span>
+          </button>
         ))}
-      </div>
-      <p aria-live="polite" className="hidden w-56 truncate text-right text-sm text-muted-foreground md:block">
+      </nav>
+      <p className="min-w-0 truncate font-bold sm:order-first sm:w-36">{ZONE_LABELS[zone]}</p>
+      <p aria-live="polite" className="hidden w-44 truncate text-right text-sm text-muted-foreground lg:block">
         {latestToy && (found.size === TOYS.length ? 'Every secret found. Well played.' : latestToy.name)}
       </p>
       <div className="ml-auto flex items-center gap-1">

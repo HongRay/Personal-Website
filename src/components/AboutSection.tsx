@@ -1,12 +1,9 @@
-import { Bike, Headset, Mountain, Waves } from 'lucide-react';
+import { photos } from '@/lib/information/photos';
+import PhotoFrame from './PhotoFrame';
 import Stage from './world/Stage';
 
-const interests = [
-  { icon: Bike, title: 'Cycling', description: 'Trails and city routes' },
-  { icon: Mountain, title: 'Hiking', description: 'Mountains and national parks' },
-  { icon: Waves, title: 'Kayaking', description: 'Anywhere with open water' },
-  { icon: Headset, title: 'Gaming', description: 'Fantasy worlds, with friends' },
-];
+const hobbies = [photos.cycling, photos.hiking, photos.kayaking, photos.gaming];
+const ANGLES = [-3, 2, -2, 3];
 
 const AboutSection = () => (
   <Stage id="about" zone="wilds" focus={0.25} className="min-h-[130svh]">
@@ -18,9 +15,9 @@ const AboutSection = () => (
             alt="Hong Ray in front of Half Dome in Yosemite"
             width={560}
             height={560}
-            className="h-24 w-24 shrink-0 border-4 border-highlight object-cover sm:h-32 sm:w-32"
+            className="h-28 w-28 shrink-0 border-4 border-highlight object-cover sm:h-36 sm:w-36"
           />
-          <h2 className="font-display text-3xl leading-tight sm:text-4xl">I like software that leaves the screen</h2>
+          <h2 className="font-display text-2xl leading-tight sm:text-4xl">I like software that leaves the screen</h2>
         </div>
         <div className="mt-5 space-y-4 leading-relaxed text-muted-foreground">
           <p>
@@ -32,17 +29,9 @@ const AboutSection = () => (
             would be like picking up a programming language. It is not.
           </p>
         </div>
-        <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {interests.map(({ icon: Icon, title, description }) => (
-            <li key={title} className="flex items-center gap-3">
-              <Icon className="h-6 w-6 shrink-0 text-highlight" aria-hidden="true" />
-              <span>
-                <span className="block font-semibold">{title}</span>
-                <span className="block text-sm text-muted-foreground">{description}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-7 grid grid-cols-2 gap-5 sm:grid-cols-4">
+          {hobbies.map((photo, i) => <PhotoFrame key={photo.caption} photo={photo} angle={ANGLES[i]} />)}
+        </div>
       </article>
     </div>
   </Stage>

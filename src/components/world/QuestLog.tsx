@@ -1,24 +1,23 @@
 import { useState } from 'react';
 import { Check } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ToyId, TOYS } from '@/lib/world/toys';
 import { ZoneId } from '@/lib/world/zones';
+import { useTravel } from './use-travel';
 import { useWorld } from './world-context';
+
+const ARRIVAL_MS = 1500;
 
 /** Lists every toy. Pressing one travels there and sets it off, no mouse needed. */
 const QuestLog = () => {
   const { found, poke } = useWorld();
-  const navigate = useNavigate();
+  const travel = useTravel();
   const [isOpen, setIsOpen] = useState(false);
 
   const visit = (id: ToyId, zone: ZoneId) => {
     setIsOpen(false);
-    const travel = () => document.querySelector(`[data-zone="${zone}"]`)?.scrollIntoView({ block: 'start' });
-    const needsHome = !document.querySelector(`[data-zone="${zone}"]`);
-    if (needsHome) navigate('/');
-    window.setTimeout(travel, needsHome ? 120 : 0);
-    window.setTimeout(() => poke(id), 1100);
+    travel(zone);
+    window.setTimeout(() => poke(id), ARRIVAL_MS);
   };
 
   return (

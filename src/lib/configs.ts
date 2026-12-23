@@ -1,7 +1,7 @@
 export const RESUME_PATH = "/Ng Hong Ray Resume.pdf";
 export const GITHUB_LINK = "https://github.com/HongRay";
 export const LINKEDIN_LINK = "https://www.linkedin.com/in/nghongray/";
-export const EMAIL_LINK = "mailto:hongray99@email.com";
+export const EMAIL_LINK = "mailto:hongray99@gmail.com";
 
 export const techIcons = [
   { name: 'React.js', icon: '/icons/react.svg', delay: '0s', duration: '4.3s' },
@@ -32,35 +32,34 @@ export const techIcons = [
   { name: 'numpy', icon: '/icons/numpy.svg', delay: '3.3s', duration: '4.2s' },
 ];
 
-//Positions of popping Logos
-
+/** Two clusters of floating icons either side of the inventory, in the order of techIcons. */
 export const positions = [
-  { left: '30%', top: '10%' },  // React.js
-  { left: '90%', top: '12%' },  // HTML5
-  { left: '19%', top: '25%' },  // CSS
-  { left: '75%', top: '30%' },  // Tailwind CSS
-  { left: '12%', top: '40%' },  // TypeScript
-  { left: '83%', top: '45%' },  // Node.js
-  { left: '18%', top: '60%' },  // Vim Studio
-  { left: '70%', top: '55%' },  // Python
-  { left: '20%', top: '75%' },  // Java
-  { left: '75%', top: '80%' },  // C++
-  { left: '14%', top: '85%' },  // C#
-  { left: '30%', top: '30%' },  // PostgreSQL
-  { left: '8%', top: '50%' },   // Git
-  { left: '92%', top: '35%' },  // Docker
-  { left: '6%', top: '65%' },   // Latex
-  { left: '95%', top: '55%' },  // JavaScript
-  { left: '5%', top: '30%' },   // gRPC
-  { left: '68%', top: '35%' },  // .Net
-  { left: '7%', top: '18%' },   // Redux
-  { left: '88%', top: '78%' },  // R
-  { left: '13%', top: '12%' },  // GO
-  { left: '25%', top: '49%' },  // Next.js
-  { left: '82%', top: '70%' },  // OpenCV
-  { left: '80%', top: '10%' },  // Vite
-  { left: '30%', top: '85%' },  // pandas
-  { left: '66%', top: '70%' },  // numpy
+  { left: '3%', top: '12%' },
+  { left: '93%', top: '10%' },
+  { left: '13%', top: '7%' },
+  { left: '83%', top: '10%' },
+  { left: '7%', top: '25%' },
+  { left: '89%', top: '23%' },
+  { left: '17%', top: '20%' },
+  { left: '79%', top: '23%' },
+  { left: '2%', top: '39%' },
+  { left: '94%', top: '37%' },
+  { left: '12%', top: '36%' },
+  { left: '84%', top: '39%' },
+  { left: '6%', top: '53%' },
+  { left: '90%', top: '51%' },
+  { left: '16%', top: '50%' },
+  { left: '80%', top: '53%' },
+  { left: '2%', top: '67%' },
+  { left: '94%', top: '65%' },
+  { left: '12%', top: '65%' },
+  { left: '84%', top: '68%' },
+  { left: '7%', top: '80%' },
+  { left: '89%', top: '78%' },
+  { left: '17%', top: '79%' },
+  { left: '79%', top: '82%' },
+  { left: '36%', top: '4%' },
+  { left: '58%', top: '5%' },
 ];
 
 export const techStacks = [

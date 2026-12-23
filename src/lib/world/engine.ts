@@ -2,9 +2,11 @@ import { CameraTarget } from './camera';
 import { bayer, createSurface, Ctx, hash, hexToRgb, lerp, mixRgb, rect, rgbCss } from './draw';
 import { Effect, EffectLayer, EffectName, EffectOptions, PALETTES, spawnEffect } from './effects';
 import { buildLamps, LAKE_DEPTH, lakeHalfWidth, Lamp, paintLandmarks } from './landmarks';
+import { King } from './king';
 import { buildBackdrop, Layer } from './scenery';
 import { Slime } from './slime';
 import { tone } from './sound';
+import { drawBubble, LINES, ROYAL_REPLIES } from './speech';
 import { readSpell, SpellId } from './spells';
 import { DOORS, HITBOXES, ToyId } from './toys';
 import { DAY_SKIES, NIGHT_SKIES, WORLD_WIDTH, ZONE_IDS, zoneIndexAt, zoneX } from './zones';
@@ -38,6 +40,10 @@ const FIREWORKS = [
  * Runs the pixel realm on one canvas. The scene is painted at a low resolution
  * and scaled up by CSS, so a frame stays cheap on any screen.
  */
+const OFF_SCREEN = -999;
+/** The parade keeps marching this long after the last scroll. */
+const STROLL_SECONDS = 0.35;
+
 export class WorldEngine {
   private readonly ctx: Ctx;
   private width = 0;
@@ -80,15 +86,24 @@ export class WorldEngine {
   private swing = { gong: 0, bell: 0, dish: 0, anvil: 0 };
 
   private slimes: Slime[] = [];
+  private king!: King;
+  private found: ReadonlySet<ToyId> = new Set();
+  private speech = { text: '', until: 0, next: 0.6, line: 0 };
   private grabbed: { slime: Slime; x: number; y: number; vx: number; vy: number; at: number } | null = null;
   private weather: { kind: 'snow' | 'rain'; until: number } | null = null;
   private moonUntil = 0;
+  private stroll = { direction: 0, until: 0 };
+  /** Camera position before the pointer sways it, and its smoothed speed in pixels a second. */
+  private track = 0;
+  private pace = 0;
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly options: EngineOptions) {
     this.ctx = canvas.getContext('2d', { alpha: false })!;
     this.night = this.nightTarget = options.night ? 1 : 0;
     this.resize();
-    this.slimes = [new Slime(this.left + this.width * 0.3, this.ground - 90, 0, true)];
+    // Everyone starts off screen, so they drop in once the camera is in place.
+    this.slimes = [0, 1, 2].map((skin) => new Slime(OFF_SCREEN, 0, skin, skin === 0));
+    this.king = new King(OFF_SCREEN);
     window.addEventListener('resize', this.resize);
     window.addEventListener('pointermove', this.onPointerMove, { passive: true });
     window.addEventListener('pointerup', this.onPointerUp);
@@ -111,7 +126,19 @@ export class WorldEngine {
 
   // Controls used by React
 
+  /** Toys still to be found keep a marker above them. */
+  setFound(found: ReadonlySet<ToyId>) {
+    this.found = found;
+    this.wake(0.2);
+  }
+
   setTarget(target: CameraTarget, jump = false) {
+    if (target.zone !== this.target.zone) {
+      this.speech = { text: '', until: 0, next: this.time + 1.4, line: 0 };
+      this.wake(3);
+    }
+    if (target.worldX !== this.target.worldX)
+      this.stroll = { direction: Math.sign(target.worldX - this.target.worldX), until: this.time + STROLL_SECONDS };
     this.target = target;
     if (jump || this.options.reducedMotion) {
       this.worldX = target.worldX;
@@ -204,7 +231,7 @@ export class WorldEngine {
 
   private orbPosition(): [number, number] {
     const travelled = zoneIndexAt(this.worldX) / (ZONE_IDS.length - 1);
-    return [this.width * lerp(0.86, 0.14, travelled), 46 + Math.sin(travelled * Math.PI) * -6];
+    return [this.width * lerp(0.94, 0.14, travelled), 46 + Math.sin(travelled * Math.PI) * -6];
   }
 
   private toyAt(x: number, y: number): ToyId | null {
@@ -234,7 +261,7 @@ export class WorldEngine {
       this.wake(3);
       return;
     }
-    const toy = this.toyAt(x, y);
+    const toy = this.king.hit(x, y, this.ground) ? 'king' : this.toyAt(x, y);
     if (toy) return this.poke(toy, x);
     this.spark(x, y);
     this.wake(1);
@@ -258,7 +285,7 @@ export class WorldEngine {
       this.wake(3);
     } else if (event.target === this.canvas) {
       const slime = this.slimes.some((s) => s.hit(x, y));
-      this.canvas.style.cursor = slime ? 'grab' : this.toyAt(x, y) ? 'pointer' : 'crosshair';
+      this.canvas.style.cursor = slime ? 'grab' : this.king.hit(x, y, this.ground) || this.toyAt(x, y) ? 'pointer' : 'crosshair';
     }
   };
 
@@ -286,6 +313,33 @@ export class WorldEngine {
     this.add('hitSpark', { x, y, height: 0, aim: -1.2 + Math.random() * 0.8, flip: Math.random() > 0.5 });
   }
 
+  /** Screen fractions for the slimes, their king and his speech, clear of the text panels. */
+  private court() {
+    const { focus } = this.target;
+    if (this.width < 300) return { slimes: 0.55, king: 0.3, from: 0.02, to: 0.98 };
+    if (Math.abs(focus - 0.5) < 0.15) return { slimes: 0.17, king: 0.07, from: 0.01, to: 0.99 };
+    return focus > 0.5 ? { slimes: 0.43, king: 0.52, from: 0.46, to: 0.99 } : { slimes: 0.43, king: 0.51, from: 0.01, to: 0.55 };
+  }
+
+  private say(text: string) {
+    this.speech.text = this.night < 0.5 ? text.replace('MOON', 'SUN') : text;
+    this.speech.until = this.time + 4.5;
+    this.speech.next = this.time + 7;
+  }
+
+  /** The king points out whatever is left to find nearby. */
+  private updateSpeech() {
+    if (this.time < this.speech.next) return;
+    const lines = LINES[this.target.zone].filter((line) => !line.toy || !this.found.has(line.toy));
+    if (!lines.length) {
+      this.speech.next = this.time + 7;
+      return;
+    }
+    this.say(lines[this.speech.line % lines.length].text);
+    this.speech.line += 1;
+    this.king.show('wave', 3);
+  }
+
   private firework(x: number, y: number) {
     this.add('firework', { x, y, palette: FIREWORKS[Math.floor(Math.random() * FIREWORKS.length)] });
     tone(300, 0.5, 'triangle', 1400, 0.03);
@@ -307,7 +361,14 @@ export class WorldEngine {
 
   private react(id: ToyId, x: number) {
     const g = this.ground;
+    if (id !== 'king') this.king.show('cheer', 2.5);
     switch (id) {
+      case 'king':
+        this.king.show('wave', 3.5);
+        this.say(ROYAL_REPLIES[Math.floor(Math.random() * ROYAL_REPLIES.length)]);
+        this.hopAll(190);
+        [523, 659, 784].forEach((f, i) => this.after(i * 0.1, () => tone(f, 0.14)));
+        break;
       case 'slime':
         tone(220, 0.18, 'square', 480);
         break;
@@ -480,9 +541,12 @@ export class WorldEngine {
     this.worldX += (this.target.worldX - this.worldX) * follow;
     this.focus += (this.target.focus - this.focus) * follow;
     this.pointer.sway += ((this.options.reducedMotion ? 0 : this.pointer.x - 0.5) * 12 - this.pointer.sway) * dt * 4;
-    this.left = Math.round(
-      Math.max(0, Math.min(WORLD_WIDTH - this.width, this.worldX - this.width * this.focus + this.pointer.sway)),
-    );
+    const edge = WORLD_WIDTH - this.width;
+    const track = Math.round(Math.max(0, Math.min(edge, this.worldX - this.width * this.focus)));
+    const travelled = track - this.track;
+    this.track = track;
+    this.left = Math.max(0, Math.min(edge, track + Math.round(this.pointer.sway)));
+    this.pace += (travelled / dt - this.pace) * (1 - Math.exp(-dt * 10));
     this.night += Math.max(-dt * 1.6, Math.min(dt * 1.6, this.nightTarget - this.night));
     this.shake = this.options.reducedMotion ? 0 : Math.max(0, this.shake - dt);
     for (const key of Object.keys(this.swing) as (keyof typeof this.swing)[])
@@ -508,9 +572,22 @@ export class WorldEngine {
 
     const right = this.left + this.width;
     const gravity = this.time < this.moonUntil ? 0.22 : 1;
+    const court = this.court();
+    const gather = this.left + this.width * court.slimes;
+    this.updateSpeech();
+    const stroll = Math.abs(this.pace) > 3 ? Math.sign(this.pace) : this.time < this.stroll.until ? this.stroll.direction : 0;
+    // The parade travels with the camera and treads the ground passing below, so it never falls behind.
+    this.king.x += travelled;
+    for (const slime of this.slimes) slime.x += travelled;
+    // The king keeps his place beside the slimes, and wanders after his leader when it strays.
+    const stray = Math.max(-40, Math.min(40, this.slimes[0].x - gather));
+    const throne = this.left + this.width * court.king;
+    if (this.options.reducedMotion) this.king.settle(throne);
+    else this.king.update(dt, throne + (Math.abs(stray) < 30 ? 0 : stray), stroll, Math.abs(this.pace), this.left, right);
     this.slimes.forEach((slime, i) => {
-      const home = this.left + this.width * (0.3 + ((i * 0.17) % 0.5));
-      const impact = slime.update(dt, this.ground, this.left, right, home, gravity);
+      const home = gather + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 26;
+      if (this.options.reducedMotion) slime.settle(home, this.ground);
+      const impact = slime.update(dt, this.ground, this.left, right, home, stroll, gravity);
       if (impact > 380) {
         this.add('poof', { x: slime.x, y: this.ground });
         tone(130, 0.1, 'square', 70);
@@ -553,8 +630,36 @@ export class WorldEngine {
       this.left,
     );
     this.paintRings();
+    this.paintMarkers();
+    this.king.draw(ctx, this.left, this.ground);
     for (const slime of this.slimes) slime.draw(ctx, this.left);
     this.paintWeather(width, height);
+    if (this.time < this.speech.until) {
+      const { from, to } = this.court();
+      drawBubble(ctx, this.speech.text, Math.round(this.king.x - this.left), this.ground - 56, width * from, width * to);
+    }
+  }
+
+  /** A bouncing arrow over every toy that has not been tried yet. */
+  private paintMarkers() {
+    const point = (x: number, y: number) => {
+      const top = Math.round(y - 11 + Math.sin(this.time * 5) * 2);
+      const cx = Math.round(x);
+      rect(this.ctx, cx - 3, top - 1, 7, 6, '#141a3a');
+      for (let i = 0; i < 6; i++) rect(this.ctx, cx - 6 + i, top + 4 + i, 13 - i * 2, 1, '#141a3a');
+      rect(this.ctx, cx - 2, top, 5, 5, '#fabc2d');
+      for (let i = 0; i < 4; i++) rect(this.ctx, cx - 4 + i, top + 5 + i, 9 - i * 2, 1, '#fabc2d');
+      rect(this.ctx, cx - 2, top, 1, 6, '#fff0a0');
+    };
+    for (const zone of ZONE_IDS) {
+      if (!this.inView(zoneX(zone))) continue;
+      for (const id of TOYS_BY_ZONE[zone] ?? []) {
+        const box = HITBOXES[id]!;
+        if (!this.found.has(id)) point(zoneX(zone) + box.dx - this.left, this.ground + box.dy - box.h / 2);
+      }
+    }
+    if (this.inView(zoneX('village')) && !this.found.has('door'))
+      point(zoneX('village') + DOORS[1] - this.left, this.ground - 24);
   }
 
   private paintTinted(source: HTMLCanvasElement, offset: number, color: number[], alpha: number) {

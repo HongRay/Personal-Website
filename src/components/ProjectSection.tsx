@@ -21,7 +21,7 @@ const ProjectLink = ({ project, fromIndex, children }: { project: Project; fromI
 const ProjectSection = ({ isIndexPage = false }: { isIndexPage?: boolean }) => {
   const reducedMotion = useReducedMotion();
   return (
-    <Stage id="projects" zone="village" focus={0.4} className="min-h-[135svh]">
+    <Stage id="projects" zone="village" className="min-h-[135svh]">
       <div className="mx-auto max-w-6xl px-4 pt-[16svh] sm:px-6">
         <div className="pixel-panel rise mb-8 inline-block px-5 py-4">
           <h2 className="font-display text-4xl sm:text-5xl">Side quests</h2>
