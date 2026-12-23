@@ -24,6 +24,7 @@ const loadFound = (): Set<ToyId> => {
 /** Owns the live backdrop and keeps its camera in step with the page. */
 const WorldProvider = ({ children }: { children: ReactNode }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const labelsRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<WorldEngine | null>(null);
   const { pathname } = useLocation();
   const { resolvedTheme, setTheme } = useTheme();
@@ -71,8 +72,8 @@ const WorldProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     let cancelled = false;
     void import('@/lib/world/engine').then(({ WorldEngine }) => {
-      if (cancelled || !canvasRef.current) return;
-      engineRef.current = new WorldEngine(canvasRef.current, {
+      if (cancelled || !canvasRef.current || !labelsRef.current) return;
+      engineRef.current = new WorldEngine(canvasRef.current, labelsRef.current, {
         night: themeRef.current.isNight,
         reducedMotion,
         onToggleSky: () => themeRef.current.setTheme(themeRef.current.isNight ? 'light' : 'dark'),
@@ -132,13 +133,14 @@ const WorldProvider = ({ children }: { children: ReactNode }) => {
       setSoundOn(!soundOn);
     },
     poke: (id) => engineRef.current?.poke(id),
-    cast: (prompt) => engineRef.current?.cast(prompt) ?? 'The realm is still waking up.',
+    cast: (spell) => engineRef.current?.cast(spell),
     burstAt: (x, y) => engineRef.current?.burstAt(x, y),
   }), [zone, found, latest, soundOn]);
 
   return (
     <WorldContext.Provider value={world}>
       <canvas ref={canvasRef} aria-hidden="true" className="world-canvas" />
+      <canvas ref={labelsRef} aria-hidden="true" className="world-canvas pointer-events-none" />
       {children}
     </WorldContext.Provider>
   );

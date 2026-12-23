@@ -19,8 +19,6 @@ export class Slime {
   vx = 0;
   vy = 0;
   held = false;
-  /** Dropping in for the very first time. */
-  private arriving = true;
   scale = 1;
   private squash = 0;
   private squashVelocity = 0;
@@ -28,7 +26,16 @@ export class Slime {
   private blink = 2;
   private facing = 1;
 
-  constructor(public x: number, public y: number, private readonly skin = 0, private readonly glasses = false) {}
+  constructor(
+    public x: number,
+    public y: number,
+    private readonly skin = 0,
+    private readonly glasses = false,
+    /** Its spot in the crowd, counting outwards from the middle. */
+    readonly place = 0,
+    /** Opens the show by dropping straight onto its spot. */
+    private arriving = false,
+  ) {}
 
   hit(x: number, y: number) {
     return Math.abs(x - this.x) < REACH * this.scale && y > this.y - 26 * this.scale && y < this.y + 2;

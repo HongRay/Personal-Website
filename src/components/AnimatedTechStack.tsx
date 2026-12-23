@@ -1,5 +1,6 @@
 import { MouseEvent, useEffect, useRef, useState } from 'react';
 import { positions, techIcons } from '@/lib/configs';
+import ClickMarker from './ClickMarker';
 import { useWorld } from './world/world-context';
 
 const RESPAWN_MS = 1400;
@@ -28,6 +29,7 @@ const AnimatedTechStack = () => {
           className="absolute animate-float"
           style={{ ...positions[index], animationDelay: `-${tech.delay}`, animationDuration: tech.duration }}
         >
+          {!popped.has(tech.name) && <ClickMarker />}
           <button
             type="button"
             tabIndex={-1}

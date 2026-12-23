@@ -1,43 +1,26 @@
-/**
- * The spellbook: plain keyword matching, no model behind it. Anything it does
- * not recognise still casts something, picked from the words themselves.
- */
+/** The effects a visitor can set off from the icons on the page. */
 export type SpellId =
-  | 'meteor' | 'ice' | 'lightning' | 'fireworks' | 'slimes' | 'giant' | 'moon'
-  | 'snow' | 'rain' | 'nature' | 'arcane' | 'night' | 'day';
+  | 'fireworks' | 'meteor' | 'lightning' | 'slimes' | 'moon' | 'snow'
+  | 'rain' | 'ice' | 'giant' | 'nature' | 'arcane' | 'sky';
 
-interface Spell {
+export interface Spell {
   id: SpellId;
-  words: string[];
-  reply: string;
+  name: string;
+  /** What the visitor will see happen. */
+  effect: string;
 }
 
 export const SPELLS: Spell[] = [
-  { id: 'fireworks', words: ['firework', 'celebrate', 'party', 'ship', 'launch', 'birthday', 'win'], reply: 'Shipping day. Look up.' },
-  { id: 'meteor', words: ['meteor', 'fire', 'fireball', 'burn', 'dragon', 'explode', 'boom'], reply: 'Something is falling. Stand back.' },
-  { id: 'ice', words: ['ice', 'frost', 'freeze', 'spike', 'crystal'], reply: 'The ground freezes over.' },
-  { id: 'lightning', words: ['lightning', 'thunder', 'storm', 'electric', 'shock', 'zap'], reply: 'The sky answers.' },
-  { id: 'giant', words: ['giant', 'big', 'huge', 'grow', 'boss', 'large'], reply: 'It grew. This may have been a mistake.' },
-  { id: 'slimes', words: ['slime', 'slimes', 'friend', 'army', 'monster', 'pet', 'more'], reply: 'Reinforcements have arrived.' },
-  { id: 'moon', words: ['moon', 'gravity', 'float', 'space', 'fly', 'jump'], reply: 'Moon gravity. Throw the slime.' },
-  { id: 'snow', words: ['snow', 'winter', 'christmas', 'cold', 'blizzard'], reply: 'Winter came early.' },
-  { id: 'rain', words: ['rain', 'water', 'wet', 'monsoon', 'singapore'], reply: 'Typical Singapore weather.' },
-  { id: 'nature', words: ['butterfly', 'butterflies', 'spring', 'forest', 'peace', 'bird', 'birds', 'flower'], reply: 'The wilds come to you.' },
-  { id: 'night', words: ['night', 'dark', 'midnight', 'evening'], reply: 'Lights out.' },
-  { id: 'day', words: ['day', 'sun', 'light', 'morning', 'bright'], reply: 'Good morning, realm.' },
-  { id: 'arcane', words: ['magic', 'arcane', 'mana', 'portal', 'ai', 'spell', 'imagine'], reply: 'Pure imagination, released.' },
+  { id: 'fireworks', name: 'Fireworks', effect: 'Light up the sky' },
+  { id: 'meteor', name: 'Meteors', effect: 'Two crash down' },
+  { id: 'lightning', name: 'Thunder', effect: 'Lightning strikes' },
+  { id: 'slimes', name: 'Slime army', effect: 'More drop in' },
+  { id: 'moon', name: 'Low gravity', effect: 'Floaty slimes' },
+  { id: 'snow', name: 'Snow', effect: 'Let it snow' },
+  { id: 'rain', name: 'Rain', effect: 'Singapore style' },
+  { id: 'ice', name: 'Ice spikes', effect: 'Mind your step' },
+  { id: 'giant', name: 'Giant slime', effect: 'Grow or shrink' },
+  { id: 'nature', name: 'Wildlife', effect: 'Birds fly by' },
+  { id: 'arcane', name: 'Magic', effect: 'Bursts of mana' },
+  { id: 'sky', name: 'Day / night', effect: 'Flip the sky' },
 ];
-
-const WILD: SpellId[] = ['arcane', 'fireworks', 'slimes', 'nature', 'moon', 'lightning', 'ice'];
-const MAX_SPELLS = 3;
-
-export function readSpell(prompt: string): { spells: SpellId[]; reply: string } {
-  const words: string[] = prompt.toLowerCase().match(/[a-z]+/g) ?? [];
-  const matched = SPELLS.filter((spell) => spell.words.some((w) => words.includes(w) || words.includes(`${w}s`)));
-  if (matched.length) {
-    const cast = matched.slice(0, MAX_SPELLS);
-    return { spells: cast.map((s) => s.id), reply: cast.length > 1 ? 'A combo. The realm can barely keep up.' : cast[0].reply };
-  }
-  const seed = [...prompt].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
-  return { spells: [WILD[seed % WILD.length]], reply: 'Not in the book, so the realm improvised.' };
-}

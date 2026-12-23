@@ -22,9 +22,9 @@ To view the website, observe the url the website is running on. (typically it sh
 | `src/lib/world/camera.ts` | Turns the scroll position into a camera position |
 | `src/lib/world/landmarks.ts`, `scenery.ts` | Paint the buildings, trees and mountains |
 | `src/lib/world/toys.ts` | Everything that can be poked, listed under "Secrets" |
-| `src/lib/world/spells.ts` | Keywords the prompt box understands |
+| `src/lib/world/spells.ts` | The effects visitors can set off from the icons |
 | `src/lib/world/engine.ts` | Runs the scene, input and reactions |
-| `src/components/world/` | The React side: provider, section stage, status bar, prompt box |
+| `src/components/world/` | The React side: provider, section stage, status bar, spell icons |
 | `src/lib/pixelfx/` | Effects from [pixelfx](https://github.com/patch-gg/pixelfx) (MIT, unmodified) |
 
 To stage a new section, wrap it in `<Stage zone="..." focus={0.5}>`. The scrolling story chapters live in

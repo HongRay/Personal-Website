@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import { SpellId } from '@/lib/world/spells';
 import { ToyId } from '@/lib/world/toys';
 import { ZoneId } from '@/lib/world/zones';
 
@@ -10,7 +11,7 @@ export interface World {
   soundOn: boolean;
   toggleSound: () => void;
   poke: (id: ToyId) => void;
-  cast: (prompt: string) => string;
+  cast: (spell: SpellId) => void;
   burstAt: (clientX: number, clientY: number) => void;
 }
 

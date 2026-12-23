@@ -3,11 +3,12 @@ import { bayer, createSurface, Ctx, hash, hexToRgb, lerp, mixRgb, rect, rgbCss }
 import { Effect, EffectLayer, EffectName, EffectOptions, PALETTES, spawnEffect } from './effects';
 import { buildLamps, LAKE_DEPTH, lakeHalfWidth, Lamp, paintLandmarks } from './landmarks';
 import { King } from './king';
+import { ARROW_HEIGHT, CLICK_LABEL, drawArrow, drawLabel, labelHeight, labelWidth } from './marker';
 import { buildBackdrop, Layer } from './scenery';
 import { Slime } from './slime';
 import { tone } from './sound';
 import { drawBubble, LINES, ROYAL_REPLIES } from './speech';
-import { readSpell, SpellId } from './spells';
+import { SpellId } from './spells';
 import { DOORS, HITBOXES, ToyId } from './toys';
 import { DAY_SKIES, NIGHT_SKIES, WORLD_WIDTH, ZONE_IDS, zoneIndexAt, zoneX } from './zones';
 
@@ -25,7 +26,8 @@ interface Timer { at: number; run: () => void }
 const FRAME = 1 / 30;
 const TARGET_HEIGHT = 290;
 const MIN_WIDTH = 190;
-const MAX_SLIMES = 9;
+const COMPANIONS = 3;
+const MAX_SLIMES = 12;
 const NIGHT_TINT = hexToRgb('#0b1238');
 const PORTAL_PALETTES = [PALETTES.arcane, PALETTES.mint, PALETTES.gold, PALETTES.spirit];
 const FIRE_PALETTES = [PALETTES.fire, PALETTES.spirit, PALETTES.poison];
@@ -41,6 +43,13 @@ const FIREWORKS = [
  * and scaled up by CSS, so a frame stays cheap on any screen.
  */
 const OFF_SCREEN = -999;
+const ORB_REACH = 18;
+/** CSS pixels per label pixel. */
+const LABEL_SCALE = 2;
+/** Where the sun or moon hangs in each zone, as a screen fraction, in a gap between panels and landmarks. */
+const ORB_PATH = [0.94, 0.5, 0.5, 0.5, 0.5, 0.5, 0.06, 0.12, 0.12];
+/** The site menu covers this many CSS pixels at the top. */
+const MENU_HEIGHT = 60;
 /** The parade keeps marching this long after the last scroll. */
 const STROLL_SECONDS = 0.35;
 
@@ -86,6 +95,7 @@ export class WorldEngine {
   private swing = { gong: 0, bell: 0, dish: 0, anvil: 0 };
 
   private slimes: Slime[] = [];
+  private recruits = 0;
   private king!: King;
   private found: ReadonlySet<ToyId> = new Set();
   private speech = { text: '', until: 0, next: 0.6, line: 0 };
@@ -97,12 +107,17 @@ export class WorldEngine {
   private track = 0;
   private pace = 0;
 
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly options: EngineOptions) {
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    /** A finer layer on top, so labels can be smaller than the realm's own pixels. */
+    private readonly labels: HTMLCanvasElement,
+    private readonly options: EngineOptions,
+  ) {
     this.ctx = canvas.getContext('2d', { alpha: false })!;
     this.night = this.nightTarget = options.night ? 1 : 0;
     this.resize();
     // Everyone starts off screen, so they drop in once the camera is in place.
-    this.slimes = [0, 1, 2].map((skin) => new Slime(OFF_SCREEN, 0, skin, skin === 0));
+    this.slimes = Array.from({ length: COMPANIONS }, (_, i) => new Slime(OFF_SCREEN, 0, i, i === 0, i, true));
     this.king = new King(OFF_SCREEN);
     window.addEventListener('resize', this.resize);
     window.addEventListener('pointermove', this.onPointerMove, { passive: true });
@@ -126,7 +141,7 @@ export class WorldEngine {
 
   // Controls used by React
 
-  /** Toys still to be found keep a marker above them. */
+  /** The king stops hinting at toys that have been found. */
   setFound(found: ReadonlySet<ToyId>) {
     this.found = found;
     this.wake(0.2);
@@ -160,11 +175,9 @@ export class WorldEngine {
     tone(520, 0.12, 'square', 1040);
   }
 
-  cast(prompt: string): string {
-    const { spells, reply } = readSpell(prompt);
-    spells.forEach((spell, i) => this.after(i * 0.7, () => this.castSpell(spell)));
+  cast(spell: SpellId) {
+    this.castSpell(spell);
     this.wake(8);
-    return reply;
   }
 
   poke(id: ToyId, worldX = zoneX(this.target.zone)) {
@@ -189,6 +202,10 @@ export class WorldEngine {
     this.canvas.style.width = `${width * scale}px`;
     this.canvas.style.height = `${height * scale}px`;
     this.ctx.imageSmoothingEnabled = false;
+    this.labels.width = Math.ceil(vw / LABEL_SCALE);
+    this.labels.height = Math.ceil(vh / LABEL_SCALE);
+    this.labels.style.width = `${this.labels.width * LABEL_SCALE}px`;
+    this.labels.style.height = `${this.labels.height * LABEL_SCALE}px`;
     this.ground = height - Math.round(Math.max(44, 132 / scale));
 
     this.layers = buildBackdrop(width, height, this.ground, WORLD_WIDTH - width);
@@ -230,13 +247,16 @@ export class WorldEngine {
   }
 
   private orbPosition(): [number, number] {
-    const travelled = zoneIndexAt(this.worldX) / (ZONE_IDS.length - 1);
-    return [this.width * lerp(0.94, 0.14, travelled), 46 + Math.sin(travelled * Math.PI) * -6];
+    const index = zoneIndexAt(this.worldX);
+    const travelled = index / (ZONE_IDS.length - 1);
+    const from = Math.floor(index);
+    const across = lerp(ORB_PATH[from], ORB_PATH[Math.min(from + 1, ORB_PATH.length - 1)], index - from);
+    return [this.width * across, 46 + Math.sin(travelled * Math.PI) * -6];
   }
 
   private toyAt(x: number, y: number): ToyId | null {
     const [orbX, orbY] = this.orbPosition();
-    if (Math.hypot(x - this.left - orbX, y - orbY) < 18) return 'orb';
+    if (Math.hypot(x - this.left - orbX, y - orbY) < ORB_REACH) return 'orb';
     for (const door of DOORS)
       if (Math.abs(x - zoneX('village') - door) < 9 && y > this.ground - 24 && y < this.ground + 2) return 'door';
     for (const zone of ZONE_IDS) {
@@ -316,9 +336,11 @@ export class WorldEngine {
   /** Screen fractions for the slimes, their king and his speech, clear of the text panels. */
   private court() {
     const { focus } = this.target;
+    // On phones the campfire is in the middle, so the slimes sit to one side of it.
+    if (this.width < 300 && this.target.zone === 'camp') return { slimes: 0.8, king: 0.2, from: 0.02, to: 0.98 };
     if (this.width < 300) return { slimes: 0.55, king: 0.3, from: 0.02, to: 0.98 };
     if (Math.abs(focus - 0.5) < 0.15) return { slimes: 0.17, king: 0.07, from: 0.01, to: 0.99 };
-    return focus > 0.5 ? { slimes: 0.43, king: 0.52, from: 0.46, to: 0.99 } : { slimes: 0.43, king: 0.51, from: 0.01, to: 0.55 };
+    return focus > 0.5 ? { slimes: 0.4, king: 0.49, from: 0.435, to: 0.99 } : { slimes: 0.43, king: 0.51, from: 0.01, to: 0.55 };
   }
 
   private say(text: string) {
@@ -349,14 +371,24 @@ export class WorldEngine {
     for (const slime of this.slimes) if (!slime.held) slime.jump(power);
   }
 
-  private addSlime(x: number, y = this.ground - 30) {
-    const slime = new Slime(x, y, this.slimes.length);
+  private addSlime(x: number, y = this.ground - 30, vy = -200) {
+    if (this.slimes.length >= MAX_SLIMES) this.dismissSlime();
+    const taken = new Set(this.slimes.map((slime) => slime.place));
+    let place = 0;
+    while (taken.has(place)) place += 1;
+    const slime = new Slime(x, y, this.recruits++, false, place);
     slime.scale = 0.7;
-    slime.vx = (Math.random() - 0.5) * 160;
-    slime.vy = -200;
+    slime.vx = (Math.random() - 0.5) * 60;
+    slime.vy = vy;
     this.slimes.push(slime);
-    // The original companion always stays.
-    if (this.slimes.length > MAX_SLIMES) this.slimes.splice(1, 1);
+  }
+
+  /** The longest-serving recruit leaves in a puff. The three companions always stay. */
+  private dismissSlime() {
+    const index = this.slimes.findIndex((slime, i) => i >= COMPANIONS && !slime.held);
+    if (index < 0) return;
+    const [leaver] = this.slimes.splice(index, 1);
+    this.add('poof', { x: leaver.x, y: leaver.y });
   }
 
   private react(id: ToyId, x: number) {
@@ -480,7 +512,7 @@ export class WorldEngine {
         });
         break;
       case 'slimes':
-        for (let i = 0; i < 6; i++) this.after(i * 0.15, () => { this.addSlime(anywhere(), g - 150); tone(300 + i * 60, 0.1); });
+        for (let i = 0; i < 6; i++) this.after(i * 0.15, () => { this.addSlime(across(0.12 + i * 0.15), -10, 0); tone(300 + i * 60, 0.1); });
         break;
       case 'giant':
         this.slimes[0].scale = this.slimes[0].scale > 2 ? 1 : 2.6;
@@ -507,9 +539,8 @@ export class WorldEngine {
         for (let i = 0; i < 3; i++)
           this.after(i * 0.3, () => this.add('manaBurst', { x: across(0.25 + i * 0.25), y: g - 20, palette: PORTAL_PALETTES[i] }));
         break;
-      case 'night':
-      case 'day':
-        if ((spell === 'night') !== (this.nightTarget === 1)) this.options.onToggleSky();
+      case 'sky':
+        this.options.onToggleSky();
         break;
     }
   }
@@ -584,8 +615,12 @@ export class WorldEngine {
     const throne = this.left + this.width * court.king;
     if (this.options.reducedMotion) this.king.settle(throne);
     else this.king.update(dt, throne + (Math.abs(stray) < 30 ? 0 : stray), stroll, Math.abs(this.pace), this.left, right);
-    this.slimes.forEach((slime, i) => {
-      const home = gather + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 26;
+    // A bigger crowd stands closer together, and shifts over so everyone fits on screen.
+    const spacing = Math.min(26, (this.width * 0.9) / this.slimes.length);
+    const span = Math.ceil((this.slimes.length - 1) / 2) * spacing + 14;
+    const middle = Math.max(this.left + span, Math.min(right - span, gather));
+    this.slimes.forEach((slime) => {
+      const home = middle + (slime.place % 2 ? -1 : 1) * Math.ceil(slime.place / 2) * spacing;
       if (this.options.reducedMotion) slime.settle(home, this.ground);
       const impact = slime.update(dt, this.ground, this.left, right, home, stroll, gravity);
       if (impact > 380) {
@@ -630,36 +665,62 @@ export class WorldEngine {
       this.left,
     );
     this.paintRings();
-    this.paintMarkers();
     this.king.draw(ctx, this.left, this.ground);
     for (const slime of this.slimes) slime.draw(ctx, this.left);
+    this.paintMarkers();
     this.paintWeather(width, height);
     if (this.time < this.speech.until) {
       const { from, to } = this.court();
-      drawBubble(ctx, this.speech.text, Math.round(this.king.x - this.left), this.ground - 56, width * from, width * to);
+      const bubble = drawBubble(ctx, this.speech.text, Math.round(this.king.x - this.left), this.ground - 56, width * from, width * to);
+      // Labels sit on a layer above, so cut them away where he is speaking.
+      const k = this.scale / LABEL_SCALE;
+      this.labels.getContext('2d')!.clearRect(bubble.left * k, bubble.top * k, bubble.width * k, bubble.height * k);
     }
   }
 
-  /** A bouncing arrow over every toy that has not been tried yet. */
+  /** A bouncing, labelled arrow over everything that reacts to a click. */
   private paintMarkers() {
-    const point = (x: number, y: number) => {
-      const top = Math.round(y - 11 + Math.sin(this.time * 5) * 2);
-      const cx = Math.round(x);
-      rect(this.ctx, cx - 3, top - 1, 7, 6, '#141a3a');
-      for (let i = 0; i < 6; i++) rect(this.ctx, cx - 6 + i, top + 4 + i, 13 - i * 2, 1, '#141a3a');
-      rect(this.ctx, cx - 2, top, 5, 5, '#fabc2d');
-      for (let i = 0; i < 4; i++) rect(this.ctx, cx - 4 + i, top + 5 + i, 9 - i * 2, 1, '#fabc2d');
-      rect(this.ctx, cx - 2, top, 1, 6, '#fff0a0');
-    };
+    const labelCtx = this.labels.getContext('2d')!;
+    labelCtx.clearRect(0, 0, this.labels.width, this.labels.height);
+    const spots: { x: number; top: number; bottom: number; text?: string }[] = [];
+    const [orbX, orbY] = this.orbPosition();
+    spots.push({ x: orbX, top: orbY - ORB_REACH, bottom: orbY + ORB_REACH, text: `CLICK ME FOR\n${this.nightTarget ? 'LIGHT' : 'DARK'} MODE` });
     for (const zone of ZONE_IDS) {
       if (!this.inView(zoneX(zone))) continue;
       for (const id of TOYS_BY_ZONE[zone] ?? []) {
         const box = HITBOXES[id]!;
-        if (!this.found.has(id)) point(zoneX(zone) + box.dx - this.left, this.ground + box.dy - box.h / 2);
+        const y = this.ground + box.dy;
+        spots.push({ x: zoneX(zone) + box.dx - this.left, top: y - box.h / 2, bottom: y + box.h / 2 });
       }
     }
-    if (this.inView(zoneX('village')) && !this.found.has('door'))
-      point(zoneX('village') + DOORS[1] - this.left, this.ground - 24);
+    if (this.inView(zoneX('village')))
+      for (const door of DOORS) spots.push({ x: zoneX('village') + door - this.left, top: this.ground - 24, bottom: this.ground });
+    const leader = this.slimes[0];
+    if (!leader.held) spots.push({ x: leader.x - this.left, top: this.ground - 26 * leader.scale, bottom: this.ground, text: 'DRAG ME AROUND' });
+    // His speech bubble takes the same spot, so he shows one or the other.
+    if (this.time > this.speech.until) spots.push({ x: this.king.x - this.left, top: this.ground - 57, bottom: this.ground });
+
+    const menu = MENU_HEIGHT / this.scale;
+    const bounce = Math.round(Math.sin(this.time * 5) * 2);
+    // Label pixels are finer than the realm's: k converts realm pixels to label pixels.
+    const k = this.scale / LABEL_SCALE;
+    const placed: { x: number; y: number; width: number; height: number }[] = [];
+    for (const { x, top, bottom, text = CLICK_LABEL } of spots) {
+      if (x < -8 || x > this.width + 8) continue;
+      const words = (labelHeight(text) + 1) / k;
+      const height = ARROW_HEIGHT + words;
+      // Too close to the menu to fit above, so it points up from below instead.
+      const flipped = top - height - 4 < menu;
+      const width = labelWidth(text) / k;
+      const labelX = Math.max(width / 2 + 2, Math.min(this.width - width / 2 - 2, x));
+      let y = flipped ? bottom + 4 : top - height - 2;
+      const step = flipped ? 1 : -1;
+      while (placed.some((other) => Math.abs(other.x - labelX) < (other.width + width) / 2 + 2 && y < other.y + other.height && other.y < y + height)) y += step;
+      placed.push({ x: labelX, y, width, height });
+      const arrowTop = Math.round(flipped ? y : y + words) + bounce;
+      drawArrow(this.ctx, Math.round(x), arrowTop, flipped);
+      drawLabel(labelCtx, text, labelX * k, (flipped ? arrowTop + ARROW_HEIGHT : arrowTop) * k + (flipped ? 1 : -labelHeight(text) - 1));
+    }
   }
 
   private paintTinted(source: HTMLCanvasElement, offset: number, color: number[], alpha: number) {

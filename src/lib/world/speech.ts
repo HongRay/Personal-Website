@@ -22,7 +22,7 @@ export const LINES: Record<ZoneId, { text: string; toy?: ToyId }[]> = {
   camp: [{ text: 'FEED THE FIRE!', toy: 'fire' }, { text: 'THANKS FOR WALKING WITH US' }],
 };
 
-export const ROYAL_REPLIES = ['MY SLIMES LIKE YOU', 'KEEP CLICKING!', 'HAVE YOU TRIED A PROMPT?', 'LONG LIVE THE SLIMES'];
+export const ROYAL_REPLIES = ['MY SLIMES LIKE YOU', 'KEEP CLICKING!', 'TRY THE ARENA ICONS!', 'LONG LIVE THE SLIMES'];
 
 const LINE_HEIGHT = 10;
 const MAX_LINE = 86;
@@ -57,4 +57,5 @@ export function drawBubble(ctx: Ctx, text: string, x: number, y: number, minX: n
   ctx.fillStyle = ink;
   lines.forEach((line, row) =>
     rasterText(line, 'big', (px: number, py: number) => ctx.fillRect(left + 6 + px, top + 5 + row * LINE_HEIGHT + py, 1, 1)));
+  return { left: left - 1, top: top - 1, width: w + 2, height: h + 2 };
 }

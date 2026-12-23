@@ -141,13 +141,13 @@
       @apply ml-auto;
     }
     .stage-panel-pinned {
-      @apply sticky top-0 pt-[max(5rem,10svh)];
+      @apply sticky top-0 pt-[4.75rem];
     }
   }
 
   /* Text placed straight on the scenery keeps a hard pixel outline to stay readable. */
   .world-text {
-    color: #fff;
+    @apply text-white;
     text-shadow: 3px 0 #0c1130, -3px 0 #0c1130, 0 3px #0c1130, 0 -3px #0c1130,
       2px 2px #0c1130, -2px 2px #0c1130, 2px -2px #0c1130, -2px -2px #0c1130, 0 6px #0c1130;
   }
@@ -155,6 +155,42 @@
   p.world-text {
     text-shadow: 2px 0 #0c1130, -2px 0 #0c1130, 0 2px #0c1130, 0 -2px #0c1130,
       1px 1px #0c1130, -1px 1px #0c1130, 1px -1px #0c1130, -1px -1px #0c1130;
+  }
+
+  .world-label {
+    color: #fff;
+    text-shadow: 2px 0 #0c1130, -2px 0 #0c1130, 0 2px #0c1130, 0 -2px #0c1130,
+      1px 1px #0c1130, -1px 1px #0c1130, 1px -1px #0c1130, -1px -1px #0c1130;
+  }
+
+  /* Copy that sits right on top of the action gets a backing; some only needs it on phones. */
+  .text-plate {
+    background: rgb(12 17 48 / 0.9);
+  }
+
+  @media (max-width: 1023px) {
+    .phone-plate {
+      @apply p-4;
+      background: rgb(12 17 48 / 0.9);
+    }
+  }
+
+  .spell-button {
+    @apply flex w-full flex-col items-center gap-1 text-center sm:flex-row sm:gap-2 sm:text-left;
+  }
+
+  .spell-icon {
+    @apply h-9 w-9;
+    filter: drop-shadow(2px 0 #0c1130) drop-shadow(-2px 0 #0c1130) drop-shadow(0 2px #0c1130) drop-shadow(0 -2px #0c1130);
+    transition: transform 0.12s steps(3);
+  }
+
+  .spell-button:hover .spell-icon {
+    transform: scale(1.2);
+  }
+
+  .spell-button:active .spell-icon {
+    transform: scale(0.85);
   }
 
   /* Four offset shadows draw a border with notched corners. */
@@ -308,6 +344,15 @@
   66% { transform: translateY(5px) rotate(-1deg); }
 }
 
+@keyframes marker {
+  0%, 100% { transform: translateY(-4px); }
+  50% { transform: translateY(4px); }
+}
+
+.animate-marker {
+  animation: marker 1.25s steps(4) infinite;
+}
+
 @keyframes wave-hand {
   0%, 60%, 100% { transform: rotate(0deg); }
   10%, 30%, 50% { transform: rotate(18deg); }
@@ -344,7 +389,7 @@
     opacity: 1;
   }
 
-  .animate-float, .animate-pop, .animate-wave {
+  .animate-float, .animate-pop, .animate-wave, .animate-marker {
     animation: none;
   }
 

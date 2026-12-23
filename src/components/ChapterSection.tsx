@@ -22,7 +22,7 @@ const ChapterSection = ({ chapter }: { chapter: Chapter }) => {
           </header>
           {chapter.preview && <SitePreview preview={chapter.preview} className="mt-4" />}
           <p className="mt-4 leading-relaxed text-muted-foreground">{chapter.body}</p>
-          {chapter.points && <ul className="mt-5 space-y-3">
+          {chapter.points && <ul className="mt-4 space-y-2">
             {chapter.points.map((point, i) => (
               <li key={point} className="step flex items-start gap-3" style={{ '--i': i } as CSSProperties}>
                 <span className="mt-[0.45em] h-2.5 w-2.5 shrink-0 rotate-45 bg-highlight" aria-hidden="true" />

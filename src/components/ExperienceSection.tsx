@@ -4,7 +4,7 @@ import ExperienceCard from './ExperienceCard';
 import Stage from './world/Stage';
 
 const ExperienceSection = ({ isIndexPage = false }: { isIndexPage?: boolean }) => (
-  <Stage id="experience" zone="village" className="min-h-[150svh]">
+  <Stage id="experience" zone="village" className="min-h-[150svh] pb-[42svh]">
     <div className="mx-auto max-w-6xl px-4 pt-[16svh] sm:px-6">
       <div className="pixel-panel rise mb-10 inline-block px-5 py-4">
         <h2 className="font-display text-4xl sm:text-5xl">The deck so far</h2>
