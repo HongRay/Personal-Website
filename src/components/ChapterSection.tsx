@@ -1,0 +1,41 @@
+import { CSSProperties } from 'react';
+import { Link } from 'react-router-dom';
+import { Chapter } from '@/lib/information/journey';
+import Stage from './world/Stage';
+
+/** One pinned story panel. The landmark beside it comes alive as the reader scrolls. */
+const ChapterSection = ({ chapter }: { chapter: Chapter }) => {
+  const onLeft = chapter.side === 'left';
+  return (
+    <Stage id={chapter.zone} zone={chapter.zone} focus={onLeft ? 0.74 : 0.26} className="lg:min-h-[210svh]">
+      <div className={`stage-panel stage-panel-pinned ${onLeft ? 'stage-panel-left' : 'stage-panel-right'}`}>
+        <article className="pixel-panel rise p-5 sm:p-8">
+          <p className="font-semibold text-highlight">{chapter.status}</p>
+          <h2 className="mt-1 font-display text-4xl leading-none sm:text-5xl">{chapter.title}</h2>
+          <p className="mt-2 text-lg font-medium">{chapter.role}</p>
+          <p className="mt-5 leading-relaxed text-muted-foreground">{chapter.body}</p>
+          <ul className="mt-5 space-y-3">
+            {chapter.points.map((point, i) => (
+              <li key={point} className="step flex items-start gap-3" style={{ '--i': i } as CSSProperties}>
+                <span className="mt-[0.45em] h-2.5 w-2.5 shrink-0 rotate-45 bg-highlight" aria-hidden="true" />
+                {point}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-7 flex flex-wrap gap-3">
+            {chapter.link && (
+              <a href={chapter.link.href} target="_blank" rel="noopener noreferrer" className="pixel-button">
+                {chapter.link.label}
+              </a>
+            )}
+            <Link to={`/experience/${chapter.experienceId}`} state={{ fromIndex: true }} className="pixel-button pixel-button-quiet">
+              Read more
+            </Link>
+          </div>
+        </article>
+      </div>
+    </Stage>
+  );
+};
+
+export default ChapterSection;

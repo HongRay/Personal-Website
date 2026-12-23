@@ -19,13 +19,67 @@
         ' Throughout the project, I collaborated with both the finance and data teams to gather requirements and align technical solutions with business needs, demonstrating strong' +
         ' cross-functional communication and ownership.'
 
-  export const experiences = [
+  export interface Experience {
+    id: string;
+    title: string;
+    company: string;
+    /** Left out when there are no dates to show. */
+    duration?: string;
+    description: string;
+    logo?: string;
+    skills: string[];
+    /** Roles held right now are shown as gold cards. */
+    current?: boolean;
+  }
+
+  export interface ExperienceDetails extends Experience {
+    location?: string;
+    link?: { label: string; href: string };
+    achievements?: string[];
+    projects?: { name: string; description: string; technologies: string[] }[];
+  }
+
+  const RnSCurrentDescription = 'I work between the engineers who build test and measurement equipment and the customers who rely on it, ' +
+        'turning a technical requirement into a setup that solves the problem in front of them.'
+
+  const DTTerminalDescription = 'I lead development of DT Terminal, a trading platform that brings live charts, a trading journal, a tick-level backtester and trade replay into one place. ' +
+        'It runs on the web and on mobile, with apps for iOS and Android.'
+
+  const CRMDescription = 'I developed a CRM tool for a tuition centre, shaped around how the people running the centre actually work.'
+
+  export const experiences: Experience[] = [
+    {
+      id: '7',
+      title: 'Technical Sales / Application Engineer',
+      company: 'Rohde & Schwarz',
+      duration: 'Present',
+      description: RnSCurrentDescription,
+      logo: '/RnS-Logo.jpg',
+      skills: ['Technical Sales', 'Application Engineering', 'Test & Measurement'],
+      current: true
+    },
+    {
+      id: '6',
+      title: 'Head Developer',
+      company: 'DT Terminal',
+      duration: 'Present',
+      description: DTTerminalDescription,
+      skills: ['Web', 'iOS', 'Android', 'Technical Leadership'],
+      current: true
+    },
+    {
+      id: '5',
+      title: 'CRM Developer',
+      company: 'Tuition Centre',
+      description: CRMDescription,
+      skills: ['CRM', 'Web Development', 'Education']
+    },
     {
       id: '4',
       title: 'Software Development Intern',
       company: 'Phillip Capital Management (S) Ltd',
-      duration: 'May 2025 - Ongoing',
-      description: 'Currently developing a full-stack transaction monitoring dashboard designed to detect potential money laundering activities by analysing financial data, applying configurable parameters, and flagging suspicious transactions for review.',
+      duration: '2025',
+      description: 'Developed a full-stack transaction monitoring dashboard designed to detect potential money laundering activities by analysing financial data, applying configurable parameters, and flagging suspicious transactions for review.',
       logo: '/PhillipCapital-Logo.jpg',
       skills: ['Python', 'Vite.js', 'Pandas', 'Excel', 'TypeScript', 'FastAPI', 'NumPy', 'RESTful API', 'React.js']
     },
@@ -58,12 +112,40 @@
     }
   ];
 
-  export const experiencesDetails = [
+  export const experiencesDetails: ExperienceDetails[] = [
+    {
+      id: '7',
+      title: 'Technical Sales / Application Engineer',
+      company: 'Rohde & Schwarz',
+      duration: 'Present',
+      location: 'Singapore',
+      description: RnSCurrentDescription + '\n\n I first joined the company as an intern, twice, writing software for its engineers. Coming back on the customer side means I see the same products from both ends.',
+      logo: '/RnS-Logo.jpg',
+      skills: ['Technical Sales', 'Application Engineering', 'Test & Measurement'],
+      current: true
+    },
+    {
+      id: '6',
+      title: 'Head Developer',
+      company: 'DT Terminal',
+      duration: 'Present',
+      description: DTTerminalDescription,
+      link: { label: 'Visit DT Terminal', href: 'https://www.thedtterminal.com' },
+      skills: ['Web', 'iOS', 'Android', 'Technical Leadership'],
+      current: true
+    },
+    {
+      id: '5',
+      title: 'CRM Developer',
+      company: 'Tuition Centre',
+      description: CRMDescription,
+      skills: ['CRM', 'Web Development', 'Education']
+    },
     {
       id: '4',
-      title: 'Phillip Capital Management (S) Ltd',
-      company: 'Rohde & Schwarz Pte Ltd',
-      duration: 'May 2025 - Ongoing',
+      title: 'Software Development Intern',
+      company: 'Phillip Capital Management (S) Ltd',
+      duration: '2025',
       location: 'Singapore',
       description: PhillipDescription,
       logo: '/PhillipCapital-Logo.jpg',

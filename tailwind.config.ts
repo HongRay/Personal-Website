@@ -20,12 +20,13 @@ export default {
 		},
 		extend: {
 			fontFamily: {
-				pixel: ['"Press Start 2P"', 'cursive'],
+				display: ['"Pixelify Sans"', '"Trebuchet MS"', 'sans-serif'],
 			},
 			colors: {
 				border: 'hsl(var(--border))',
 				input: 'hsl(var(--input))',
 				ring: 'hsl(var(--ring))',
+				highlight: 'hsl(var(--highlight))',
 				background: 'hsl(var(--background))',
 				foreground: 'hsl(var(--foreground))',
 				primary: {
@@ -98,49 +99,12 @@ export default {
 						opacity: '1',
 						transform: 'translateY(0)'
 					}
-				},
-				'float': {
-					'0%, 100%': {
-						transform: 'translateY(0px) rotate(0deg)'
-					},
-					'50%': {
-						transform: 'translateY(-20px) rotate(180deg)'
-					}
-				},
-				'float-updown': {
-					'0%, 100%': {
-						transform: 'translateY(0px)'
-					},
-					'50%': {
-						transform: 'translateY(-10px)'
-					}
-				},
-				'typing': {
-					'0%': { 
-						width: '0' 
-					},
-					'50%': { 
-						width: '14ch' 
-					},
-					'80%': { 
-						width: '14ch' 
-					},
-					'100%': { 
-						width: '14ch' 
-					} // resets to allow looping
-				},
-				'blink-caret': {
-				'0%, 100%': { borderColor: 'transparent' },
-      			'50%': { borderColor: '#6b46c1' },
 				}
 			},
 			animation: {
 				'accordion-down': 'accordion-down 0.2s ease-out',
 				'accordion-up': 'accordion-up 0.2s ease-out',
 				'fade-in': 'fade-in 0.8s ease-out',
-				'float-updown': 'float-updown 3s ease-in-out infinite',
-				'float': 'float 6s ease-in-out infinite',
-				'typing': 'typing 3s steps(14) infinite, blink-caret 0.75s step-end infinite',
 			},
 		}
 	},

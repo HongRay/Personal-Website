@@ -16,7 +16,7 @@ const ProjectCarousel: React.FC<ProjectCarouselProps> = ({ images }) => {
   const [api, setApi] = useState<CarouselApi>();
 
   useEffect(() => {
-    if (!api) return;
+    if (!api || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const intervalId = setInterval(() => api.scrollNext(), 5000);
     return () => clearInterval(intervalId);
   }, [api]);
@@ -31,19 +31,19 @@ const ProjectCarousel: React.FC<ProjectCarouselProps> = ({ images }) => {
         <CarouselContent>
           {images.map((src, index) => (
             <CarouselItem key={index}>
-              <div className="p-4">
+              <div>
                 <img
                   src={src}
-                  alt={`Project Screenshot ${index + 1}`}
-                  className="rounded-lg shadow-md object-cover w-full h-[300px] sm:h-[400px]"
+                  alt={`Project photo ${index + 1}`}
+                  className="h-[240px] w-full border-4 border-border object-cover sm:h-[400px]"
                   loading="lazy"
                 />
               </div>
             </CarouselItem>
           ))}
         </CarouselContent>
-        <CarouselPrevious className="hidden sm:flex" />
-        <CarouselNext className="hidden sm:flex" />
+        <CarouselPrevious className="left-3 rounded-none" />
+        <CarouselNext className="right-3 rounded-none" />
       </Carousel>
     </div>
   );

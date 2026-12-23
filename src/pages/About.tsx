@@ -1,19 +1,11 @@
-
-import React from 'react';
-import Navigation from '../components/Navigation';
-import ContactSection from '../components/ContactSection';
+import ContactSection from '@/components/ContactSection';
 import AboutSection from '@/components/AboutSection';
 
-const About = () => {
-  return (
-    <div className="min-h-screen">
-      <Navigation />
-      <div className="animate-fade-in">
-        <AboutSection />
-        <ContactSection />
-      </div>
-    </div>
-  );
-};
+const About = () => (
+  <>
+    <AboutSection />
+    <ContactSection />
+  </>
+);
 
 export default About;

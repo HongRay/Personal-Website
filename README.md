@@ -1,5 +1,6 @@
-# My Portfolio Personal Website
-This project is built with React and JavaScript using Vite.js. This project was created out of personal interest and for the fun of exploring frontend development.
+# Hong Ray's portfolio
+An interactive pixel-art portfolio built with React, TypeScript, Tailwind CSS and Vite, and deployed on Vercel. Scrolling
+walks a camera through a small realm drawn on a canvas behind the page, and most of what you see there can be poked.
 
 # Installation
 Before running the project, all you need to install is the following: <br>
@@ -14,8 +15,23 @@ In the main directory, enter the commands:
 ```
 To view the website, observe the url the website is running on. (typically it should be `http://localhost:8080/`). All you have to do is visit this url. 
 
+# How the realm works
+| Path | What it does |
+| --- | --- |
+| `src/lib/world/zones.ts` | The zones, their names and their day and night skies |
+| `src/lib/world/camera.ts` | Turns the scroll position into a camera position |
+| `src/lib/world/landmarks.ts`, `scenery.ts` | Paint the buildings, trees and mountains |
+| `src/lib/world/toys.ts` | Everything that can be poked, listed under "Secrets" |
+| `src/lib/world/spells.ts` | Keywords the prompt box understands |
+| `src/lib/world/engine.ts` | Runs the scene, input and reactions |
+| `src/components/world/` | The React side: provider, section stage, status bar, prompt box |
+| `src/lib/pixelfx/` | Effects from [pixelfx](https://github.com/patch-gg/pixelfx) (MIT, unmodified) |
+
+To stage a new section, wrap it in `<Stage zone="..." focus={0.5}>`. The scrolling story chapters live in
+`src/lib/information/journey.ts`. The scene respects the visitor's reduced-motion setting.
+
 # Scalability
-I made the website modular to be able to add future projects and experiences easily in a consolidated directory. To add on future projects and work experience, edit `experience.ts` and `projects.ts` in `/src/lib` directory.
+I made the website modular to be able to add future projects and experiences easily in a consolidated directory. To add on future projects and work experience, edit `experience.ts` and `project.ts` in `/src/lib/information`.
 
 ## Experience
 ### To edit simplified experience card, edit:

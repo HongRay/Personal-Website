@@ -32,8 +32,8 @@ export const projectDetails = [
     {
       title: 'Impact Experience Project',
       description: IexDescription,
-      technologies: ['Community Service', 'Project & Stackholder Management', 'Business Application'],
-      image: '/IEX-Crop.JPG',
+      technologies: ['Community Service', 'Project & Stakeholder Management', 'Business Application'],
+      image: '/web/iex-card.webp',
       codeLink: 'popup',
       hasDetailPage: true,
       id: 'iex',
@@ -45,11 +45,11 @@ export const projectPopUpDetails =[
     id : 'iex',
     title: 'Impact Experience Project',
     description: IexPopUpDescription,
-    technologies: ['Community Service', 'Project & Stackholder Management', 'Business Application', 
+    technologies: ['Community Service', 'Project & Stakeholder Management', 'Business Application', 
       'Community Outreach', 'Design Thinking', 'Event Coordination', 'User Experience Awareness',
       'Time Management'
     ],
-    image: ["/IEX.jpg", "/Sungift.jpg", "/Ida-Farm-Visit.jpg", "/AH.jpg"],
+    image: ["/web/iex.webp", "/web/sungift.webp", "/web/farm-visit.webp", "/web/active-health.webp"],
     codeLink: 'popup',
     hasDetailPage: true,
     achievements: [

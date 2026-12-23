@@ -1,0 +1,139 @@
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { useTheme } from 'next-themes';
+import { useReducedMotion } from '@/hooks/use-reduced-motion';
+import { cameraFor, StagedSection } from '@/lib/world/camera';
+import type { WorldEngine } from '@/lib/world/engine';
+import { setSound } from '@/lib/world/sound';
+import { ToyId, TOYS } from '@/lib/world/toys';
+import { ZoneId } from '@/lib/world/zones';
+import { World, WorldContext } from './world-context';
+
+const FOUND_KEY = 'realm-found';
+const WIDE_SCREEN = 1024;
+
+const loadFound = (): Set<ToyId> => {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(FOUND_KEY) ?? '[]');
+    return new Set(TOYS.map((toy) => toy.id).filter((id) => Array.isArray(saved) && saved.includes(id)));
+  } catch {
+    return new Set();
+  }
+};
+
+/** Owns the live backdrop and keeps its camera in step with the page. */
+const WorldProvider = ({ children }: { children: ReactNode }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const engineRef = useRef<WorldEngine | null>(null);
+  const { pathname } = useLocation();
+  const { resolvedTheme, setTheme } = useTheme();
+  const reducedMotion = useReducedMotion();
+  const [zone, setZone] = useState<ZoneId>('arena');
+  const [found, setFound] = useState(loadFound);
+  const [latest, setLatest] = useState<ToyId | null>(null);
+  const [soundOn, setSoundOn] = useState(false);
+
+  const isNight = resolvedTheme !== 'light';
+  const themeRef = useRef({ isNight, setTheme });
+  themeRef.current = { isNight, setTheme };
+
+  const syncCamera = useCallback((jump = false) => {
+    const elements = [...document.querySelectorAll<HTMLElement>('[data-zone]')];
+    if (!elements.length) return;
+    const viewport = window.innerHeight;
+    const wide = window.innerWidth >= WIDE_SCREEN;
+    const sections = elements.map((element): StagedSection => {
+      const box = element.getBoundingClientRect();
+      return {
+        zone: element.dataset.zone as ZoneId,
+        focus: wide ? Number(element.dataset.focus ?? 0.5) : 0.5,
+        top: box.top + window.scrollY,
+        height: box.height,
+      };
+    });
+    // Sections read these variables to drive their own scroll effects in CSS.
+    elements.forEach((element, i) => {
+      const { top, height } = sections[i];
+      const offset = window.scrollY - top;
+      if (offset < -viewport * 1.2 || offset > height + viewport * 0.2) return;
+      const travel = Math.max(1, height - viewport);
+      element.style.setProperty('--progress', Math.min(1, Math.max(0, offset / travel)).toFixed(3));
+      element.style.setProperty('--enter', Math.min(1, Math.max(0, 1 + offset / viewport)).toFixed(3));
+    });
+    const target = cameraFor(sections, window.scrollY, viewport);
+    setZone(target.zone);
+    engineRef.current?.setTarget(target, jump);
+  }, []);
+
+  // The engine loads after the first paint so text never waits for the scenery.
+  useEffect(() => {
+    let cancelled = false;
+    void import('@/lib/world/engine').then(({ WorldEngine }) => {
+      if (cancelled || !canvasRef.current) return;
+      engineRef.current = new WorldEngine(canvasRef.current, {
+        night: themeRef.current.isNight,
+        reducedMotion,
+        onToggleSky: () => themeRef.current.setTheme(themeRef.current.isNight ? 'light' : 'dark'),
+        onToy: (id) => {
+          setLatest(id);
+          setFound((previous) => {
+            if (previous.has(id)) return previous;
+            const next = new Set(previous).add(id);
+            localStorage.setItem(FOUND_KEY, JSON.stringify([...next]));
+            return next;
+          });
+        },
+      });
+      syncCamera(true);
+    });
+    return () => {
+      cancelled = true;
+      engineRef.current?.destroy();
+      engineRef.current = null;
+    };
+  }, [reducedMotion, syncCamera]);
+
+  useEffect(() => engineRef.current?.setNight(isNight), [isNight]);
+
+  useEffect(() => {
+    let queued = 0;
+    const onScroll = () => {
+      queued ||= requestAnimationFrame(() => {
+        queued = 0;
+        syncCamera();
+      });
+    };
+    onScroll();
+    const observer = new ResizeObserver(onScroll);
+    observer.observe(document.body);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(queued);
+      observer.disconnect();
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [pathname, syncCamera]);
+
+  const world = useMemo<World>(() => ({
+    zone,
+    found,
+    latest,
+    soundOn,
+    toggleSound: () => {
+      setSound(!soundOn);
+      setSoundOn(!soundOn);
+    },
+    poke: (id) => engineRef.current?.poke(id),
+    cast: (prompt) => engineRef.current?.cast(prompt) ?? 'The realm is still waking up.',
+    burstAt: (x, y) => engineRef.current?.burstAt(x, y),
+  }), [zone, found, latest, soundOn]);
+
+  return (
+    <WorldContext.Provider value={world}>
+      <canvas ref={canvasRef} aria-hidden="true" className="world-canvas" />
+      {children}
+    </WorldContext.Provider>
+  );
+};
+
+export default WorldProvider;

@@ -1,70 +1,42 @@
-import React, { useState } from 'react';
-import { techIcons, positions, positionsExperience, positionsIndexTechStack } from '@/lib/configs';  
+import { MouseEvent, useEffect, useRef, useState } from 'react';
+import { positions, techIcons } from '@/lib/configs';
+import { useWorld } from './world/world-context';
 
-const AnimatedTechStack = ({ 
-  className = '', 
-  isIndexPage = false, 
-  isIndexTechStackPage = false,
-}: { 
-  className?: string; 
-  isIndexPage?: boolean;
-  isIndexTechStackPage?: boolean
-}) => {
-  const [clickedIcons, setClickedIcons] = useState<Set<number>>(new Set());
-  
-  const handleIconClick = (index: number) => {
-    setClickedIcons(prev => new Set(prev).add(index));
-    
-    // Remove the clicked state after animation completes
-    setTimeout(() => {
-      setClickedIcons(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(index);
-        return newSet;
-      });
-    }, 600); // Duration matches the pop animation
+const RESPAWN_MS = 1400;
+
+/** Tech icons that drift around the section and burst when clicked. */
+const AnimatedTechStack = () => {
+  const { burstAt } = useWorld();
+  const [popped, setPopped] = useState<ReadonlySet<string>>(new Set());
+  const timers = useRef<number[]>([]);
+
+  useEffect(() => () => timers.current.forEach(window.clearTimeout), []);
+
+  const pop = (event: MouseEvent, name: string) => {
+    burstAt(event.clientX, event.clientY);
+    setPopped((previous) => new Set(previous).add(name));
+    timers.current.push(window.setTimeout(() => {
+      setPopped((previous) => new Set([...previous].filter((other) => other !== name)));
+    }, RESPAWN_MS));
   };
 
-   const currentPositions = isIndexTechStackPage
-    ? positionsIndexTechStack
-    : isIndexPage
-    ? positionsExperience
-    : positions;
-
   return (
-    <div className={`absolute inset-0 overflow-hidden pointer-events-none ${className}`}>
+    <div className="absolute inset-0 hidden overflow-hidden lg:block" aria-hidden="true">
       {techIcons.map((tech, index) => (
         <div
           key={tech.name}
-          className="absolute animate-float pointer-events-none"
-          style={{
-            left: currentPositions[index]?.left || `${Math.random() * 80 + 10}%`,
-            top: currentPositions[index]?.top || `${Math.random() * 80 + 10}%`,
-            animationDelay: tech.delay,
-            animationDuration: tech.duration,
-          }}
+          className="absolute animate-float"
+          style={{ ...positions[index], animationDelay: `-${tech.delay}`, animationDuration: tech.duration }}
         >
-          <div 
-            className={`text-5xl opacity-30 hover:opacity-60 transition-opacity duration-300 cursor-pointer pointer-events-auto select-none inline-block ${
-              clickedIcons.has(index) ? 'animate-pop' : ''
-            }`}
-            onClick={() => handleIconClick(index)}
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={(event) => pop(event, tech.name)}
             title={tech.name}
-            style={{
-              width: 'fit-content',
-              height: 'fit-content',
-            }}
+            className={`pointer-events-auto border-4 border-border bg-white p-1 ${popped.has(tech.name) ? 'animate-pop' : ''}`}
           >
-            <img
-              src={tech.icon}
-              alt={tech.name}
-              className={`w-14 h-14 transition-all duration-300 ${
-                clickedIcons.has(index) ? 'brightness-[1.5]' : ''
-              }`}
-              style={{ filter: clickedIcons.has(index) ? 'drop-shadow(0 0 20px blue)' : 'none' }}
-              draggable={false}
-            />
-          </div>
+            <img src={tech.icon} alt="" className="logo-tile" draggable={false} />
+          </button>
         </div>
       ))}
     </div>

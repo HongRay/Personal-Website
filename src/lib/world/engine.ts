@@ -1,0 +1,824 @@
+import { CameraTarget } from './camera';
+import { bayer, createSurface, Ctx, hash, hexToRgb, lerp, mixRgb, rect, rgbCss } from './draw';
+import { Effect, EffectLayer, EffectName, EffectOptions, PALETTES, spawnEffect } from './effects';
+import { buildLamps, LAKE_DEPTH, lakeHalfWidth, Lamp, paintLandmarks } from './landmarks';
+import { buildBackdrop, Layer } from './scenery';
+import { Slime } from './slime';
+import { tone } from './sound';
+import { readSpell, SpellId } from './spells';
+import { DOORS, HITBOXES, ToyId } from './toys';
+import { DAY_SKIES, NIGHT_SKIES, WORLD_WIDTH, ZONE_IDS, zoneIndexAt, zoneX } from './zones';
+
+interface EngineOptions {
+  night: boolean;
+  reducedMotion: boolean;
+  onToy: (id: ToyId) => void;
+  onToggleSky: () => void;
+}
+
+interface Candle { height: number; body: number; up: boolean; kick: number }
+interface Ring { x: number; y: number; age: number; color: string }
+interface Timer { at: number; run: () => void }
+
+const FRAME = 1 / 30;
+const TARGET_HEIGHT = 290;
+const MIN_WIDTH = 190;
+const MAX_SLIMES = 9;
+const NIGHT_TINT = hexToRgb('#0b1238');
+const PORTAL_PALETTES = [PALETTES.arcane, PALETTES.mint, PALETTES.gold, PALETTES.spirit];
+const FIRE_PALETTES = [PALETTES.fire, PALETTES.spirit, PALETTES.poison];
+const FIREWORKS = [
+  ['#3d0a33', '#701560', '#b0228f', '#f53cd1', '#ff86e6', '#ffd2f6', '#ffffff'],
+  ['#0a0f2e', '#172a78', '#2550d0', '#3f8cff', '#7cc8ff', '#c8f0ff', '#ffffff'],
+  ['#1e1206', '#86520c', '#c48412', '#f0b424', '#ffe066', '#fff6c4', '#ffffff'],
+  ['#04201c', '#0f6e5c', '#18a487', '#3fdcb4', '#90ffdc', '#d8fff2', '#ffffff'],
+];
+
+/**
+ * Runs the pixel realm on one canvas. The scene is painted at a low resolution
+ * and scaled up by CSS, so a frame stays cheap on any screen.
+ */
+export class WorldEngine {
+  private readonly ctx: Ctx;
+  private width = 0;
+  private height = 0;
+  private scale = 3;
+  private ground = 0;
+
+  private layers: Layer[] = [];
+  private landmarks!: HTMLCanvasElement;
+  private lamps: Lamp[] = [];
+  private scratch!: [HTMLCanvasElement, Ctx];
+  private sky!: { canvas: HTMLCanvasElement; ctx: Ctx; image: ImageData; key: string };
+  private effectLayer!: EffectLayer;
+
+  private target: CameraTarget = { worldX: zoneX('arena'), focus: 0.5, zone: 'arena', progress: 0 };
+  private worldX = this.target.worldX;
+  private focus = this.target.focus;
+  private left = 0;
+  private pointer = { x: 0.5, sway: 0 };
+
+  private night: number;
+  private nightTarget: number;
+  private time = 0;
+  private last = 0;
+  private raf = 0;
+  private awakeUntil = 0;
+  private shake = 0;
+
+  private effects: Effect[] = [];
+  private timers: Timer[] = [];
+  private rings: Ring[] = [];
+  private torches: Effect[] = [];
+  private props!: { chest: Effect; frog: Effect; portal: Effect; fire: Effect; butterflies: Effect[] };
+  private chestOpen = false;
+  private portalTune = 0;
+  private fireTune = 0;
+  private candles: Candle[] = Array.from({ length: 11 }, (_, i) => ({
+    height: 10 + hash(i, 1, 40) * 34, body: 12 + hash(i, 2, 40) * 16, up: hash(i, 3, 40) > 0.4, kick: 0,
+  }));
+  private swing = { gong: 0, bell: 0, dish: 0, anvil: 0 };
+
+  private slimes: Slime[] = [];
+  private grabbed: { slime: Slime; x: number; y: number; vx: number; vy: number; at: number } | null = null;
+  private weather: { kind: 'snow' | 'rain'; until: number } | null = null;
+  private moonUntil = 0;
+
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly options: EngineOptions) {
+    this.ctx = canvas.getContext('2d', { alpha: false })!;
+    this.night = this.nightTarget = options.night ? 1 : 0;
+    this.resize();
+    this.slimes = [new Slime(this.left + this.width * 0.3, this.ground - 90, 0, true)];
+    window.addEventListener('resize', this.resize);
+    window.addEventListener('pointermove', this.onPointerMove, { passive: true });
+    window.addEventListener('pointerup', this.onPointerUp);
+    window.addEventListener('pointercancel', this.onPointerUp);
+    canvas.addEventListener('pointerdown', this.onPointerDown);
+    canvas.addEventListener('touchstart', this.onTouchStart, { passive: false });
+    this.wake(1.5);
+    this.raf = requestAnimationFrame(this.tick);
+  }
+
+  destroy() {
+    cancelAnimationFrame(this.raf);
+    window.removeEventListener('resize', this.resize);
+    window.removeEventListener('pointermove', this.onPointerMove);
+    window.removeEventListener('pointerup', this.onPointerUp);
+    window.removeEventListener('pointercancel', this.onPointerUp);
+    this.canvas.removeEventListener('pointerdown', this.onPointerDown);
+    this.canvas.removeEventListener('touchstart', this.onTouchStart);
+  }
+
+  // Controls used by React
+
+  setTarget(target: CameraTarget, jump = false) {
+    this.target = target;
+    if (jump || this.options.reducedMotion) {
+      this.worldX = target.worldX;
+      this.focus = target.focus;
+    }
+    this.wake(0.2);
+  }
+
+  setNight(night: boolean) {
+    this.nightTarget = night ? 1 : 0;
+    if (this.options.reducedMotion) this.night = this.nightTarget;
+    this.wake(1);
+  }
+
+  /** Bursts sparks at a point on the page, for toys that live in the DOM. */
+  burstAt(clientX: number, clientY: number) {
+    const [x, y] = this.toWorld(clientX, clientY);
+    this.spark(x, y);
+    tone(520, 0.12, 'square', 1040);
+  }
+
+  cast(prompt: string): string {
+    const { spells, reply } = readSpell(prompt);
+    spells.forEach((spell, i) => this.after(i * 0.7, () => this.castSpell(spell)));
+    this.wake(8);
+    return reply;
+  }
+
+  poke(id: ToyId, worldX = zoneX(this.target.zone)) {
+    this.wake(6);
+    this.react(id, worldX);
+    this.options.onToy(id);
+  }
+
+  // Setup
+
+  private resize = () => {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const scale = Math.max(2, Math.round(Math.min(vh / TARGET_HEIGHT, vw / MIN_WIDTH)));
+    const width = Math.ceil(vw / scale);
+    const height = Math.ceil(vh / scale);
+    // Mobile browsers resize as their toolbar slides away; ignore those small steps.
+    if (width === this.width && height <= this.height && this.height - height < 60) return;
+    Object.assign(this, { scale, width, height });
+    this.canvas.width = width;
+    this.canvas.height = height;
+    this.canvas.style.width = `${width * scale}px`;
+    this.canvas.style.height = `${height * scale}px`;
+    this.ctx.imageSmoothingEnabled = false;
+    this.ground = height - Math.round(Math.max(44, 132 / scale));
+
+    this.layers = buildBackdrop(width, height, this.ground, WORLD_WIDTH - width);
+    const [landmarks, ctx] = createSurface(WORLD_WIDTH, height);
+    paintLandmarks(ctx, this.ground, height);
+    this.landmarks = landmarks;
+    this.lamps = buildLamps(this.ground);
+    this.scratch = createSurface(width, height);
+    const [skyCanvas, skyCtx] = createSurface(width, height);
+    this.sky = { canvas: skyCanvas, ctx: skyCtx, image: skyCtx.createImageData(width, height), key: '' };
+    this.effectLayer = new EffectLayer(width, height);
+    this.placeProps();
+    for (const slime of this.slimes) slime.y = Math.min(slime.y, this.ground);
+    this.wake(0.5);
+  };
+
+  private placeProps() {
+    const g = this.ground;
+    const loop = (name: EffectName, x: number, y: number, extra: Partial<EffectOptions> = {}) =>
+      spawnEffect(name, { x, y, ...extra });
+    this.torches = [-1, 1].map((side) => loop('torch', zoneX('arena') + side * 22, g - 52, { seed: side + 2 }));
+    this.chestOpen = false;
+    this.props = {
+      chest: loop('chest', zoneX('arena') + 66, g),
+      frog: loop('frog', zoneX('wilds') - 84, g),
+      portal: loop('portal', zoneX('frontier'), g - 6, { palette: PORTAL_PALETTES[this.portalTune] }),
+      fire: loop('campfire', zoneX('camp'), g, { palette: FIRE_PALETTES[this.fireTune] }),
+      butterflies: [
+        loop('butterfly', zoneX('wilds') + 74, g - 46),
+        loop('butterfly', zoneX('camp') - 96, g - 52, { palette: PALETTES.gold }),
+      ],
+    };
+  }
+
+  // Input
+
+  private toWorld(clientX: number, clientY: number): [number, number] {
+    return [clientX / this.scale + this.left, clientY / this.scale];
+  }
+
+  private orbPosition(): [number, number] {
+    const travelled = zoneIndexAt(this.worldX) / (ZONE_IDS.length - 1);
+    return [this.width * lerp(0.86, 0.14, travelled), 46 + Math.sin(travelled * Math.PI) * -6];
+  }
+
+  private toyAt(x: number, y: number): ToyId | null {
+    const [orbX, orbY] = this.orbPosition();
+    if (Math.hypot(x - this.left - orbX, y - orbY) < 18) return 'orb';
+    for (const door of DOORS)
+      if (Math.abs(x - zoneX('village') - door) < 9 && y > this.ground - 24 && y < this.ground + 2) return 'door';
+    for (const zone of ZONE_IDS) {
+      if (Math.abs(x - zoneX(zone)) > 160) continue;
+      for (const id of TOYS_BY_ZONE[zone] ?? []) {
+        const box = HITBOXES[id]!;
+        if (Math.abs(x - zoneX(zone) - box.dx) < box.w / 2 && Math.abs(y - this.ground - box.dy) < box.h / 2) return id;
+      }
+    }
+    return null;
+  }
+
+  private onPointerDown = (event: PointerEvent) => {
+    if (event.button !== 0) return;
+    const [x, y] = this.toWorld(event.clientX, event.clientY);
+    const slime = [...this.slimes].reverse().find((s) => s.hit(x, y));
+    if (slime) {
+      slime.grab();
+      this.grabbed = { slime, x, y, vx: 0, vy: 0, at: performance.now() };
+      slime.drag(x, y);
+      this.canvas.style.cursor = 'grabbing';
+      this.wake(3);
+      return;
+    }
+    const toy = this.toyAt(x, y);
+    if (toy) return this.poke(toy, x);
+    this.spark(x, y);
+    this.wake(1);
+  };
+
+  private onTouchStart = (event: TouchEvent) => {
+    if (this.grabbed) event.preventDefault();
+  };
+
+  private onPointerMove = (event: PointerEvent) => {
+    if (event.pointerType === 'mouse') this.pointer.x = event.clientX / window.innerWidth;
+    const [x, y] = this.toWorld(event.clientX, event.clientY);
+    if (this.grabbed) {
+      const now = performance.now();
+      const dt = Math.max(0.008, (now - this.grabbed.at) / 1000);
+      const ease = 0.45;
+      this.grabbed.vx += ((x - this.grabbed.x) / dt - this.grabbed.vx) * ease;
+      this.grabbed.vy += ((y - this.grabbed.y) / dt - this.grabbed.vy) * ease;
+      Object.assign(this.grabbed, { x, y, at: now });
+      this.grabbed.slime.drag(x, Math.min(y, this.ground - 8));
+      this.wake(3);
+    } else if (event.target === this.canvas) {
+      const slime = this.slimes.some((s) => s.hit(x, y));
+      this.canvas.style.cursor = slime ? 'grab' : this.toyAt(x, y) ? 'pointer' : 'crosshair';
+    }
+  };
+
+  private onPointerUp = () => {
+    if (!this.grabbed) return;
+    const { slime, vx, vy, at } = this.grabbed;
+    const still = performance.now() - at > 90;
+    slime.release(still ? 0 : vx * 0.9, still ? 0 : vy * 0.9);
+    this.grabbed = null;
+    this.canvas.style.cursor = '';
+    this.poke('slime');
+  };
+
+  // Reactions
+
+  private after(delay: number, run: () => void) {
+    this.timers.push({ at: this.time + delay, run });
+  }
+
+  private add(name: EffectName, options: EffectOptions) {
+    if (this.effects.length < 14) this.effects.push(spawnEffect(name, { seed: 1 + Math.floor(Math.random() * 60), ...options }));
+  }
+
+  private spark(x: number, y: number) {
+    this.add('hitSpark', { x, y, height: 0, aim: -1.2 + Math.random() * 0.8, flip: Math.random() > 0.5 });
+  }
+
+  private firework(x: number, y: number) {
+    this.add('firework', { x, y, palette: FIREWORKS[Math.floor(Math.random() * FIREWORKS.length)] });
+    tone(300, 0.5, 'triangle', 1400, 0.03);
+  }
+
+  private hopAll(power: number) {
+    for (const slime of this.slimes) if (!slime.held) slime.jump(power);
+  }
+
+  private addSlime(x: number, y = this.ground - 30) {
+    const slime = new Slime(x, y, this.slimes.length);
+    slime.scale = 0.7;
+    slime.vx = (Math.random() - 0.5) * 160;
+    slime.vy = -200;
+    this.slimes.push(slime);
+    // The original companion always stays.
+    if (this.slimes.length > MAX_SLIMES) this.slimes.splice(1, 1);
+  }
+
+  private react(id: ToyId, x: number) {
+    const g = this.ground;
+    switch (id) {
+      case 'slime':
+        tone(220, 0.18, 'square', 480);
+        break;
+      case 'gong':
+        this.swing.gong = 1;
+        this.shake = 0.35;
+        this.rings.push({ x: zoneX('arena') - 66, y: g - 19, age: 0, color: '#ffe07a' });
+        this.after(0.16, () => this.rings.push({ x: zoneX('arena') - 66, y: g - 19, age: 0, color: '#fabc2d' }));
+        this.hopAll(260);
+        tone(98, 1.6, 'triangle', 92, 0.16);
+        tone(147, 1.1, 'sine', 140, 0.08);
+        break;
+      case 'chest':
+        this.chestOpen = true;
+        [660, 880, 1175].forEach((f, i) => this.after(0.9 + i * 0.09, () => tone(f, 0.16)));
+        break;
+      case 'orb':
+        this.options.onToggleSky();
+        tone(440, 0.3, 'triangle', 660);
+        break;
+      case 'frog':
+        this.add('poof', { x: zoneX('wilds') - 84, y: g });
+        this.props.frog = spawnEffect('frog', {
+          x: zoneX('wilds') - 84, y: g, flip: Math.random() > 0.5,
+          palette: [undefined, PALETTES.gold, PALETTES.arcane, PALETTES.spirit][Math.floor(Math.random() * 4)],
+        });
+        tone(160, 0.12, 'sawtooth', 90);
+        break;
+      case 'lake':
+        this.add('splash', { x: Math.max(zoneX('wilds') - 40, Math.min(zoneX('wilds') + 44, x)), y: g + 5 });
+        tone(700, 0.2, 'sine', 180, 0.08);
+        break;
+      case 'dish':
+        this.swing.dish = 1;
+        for (let i = 0; i < 4; i++) this.after(i * 0.16, () => {
+          this.rings.push({ x: zoneX('tower'), y: g - 180, age: 0, color: '#8fd8ff' });
+          tone(880 + i * 220, 0.1);
+        });
+        break;
+      case 'candles': {
+        const near = Math.round((x - zoneX('keep')) / 13) + 5;
+        this.candles.forEach((candle, i) => {
+          const distance = Math.abs(i - near);
+          if (distance > 3) return;
+          this.after(distance * 0.06, () => {
+            if (distance < 2) candle.up = !candle.up;
+            candle.height = 8 + Math.random() * 38;
+            candle.kick = 1;
+          });
+        });
+        tone(330, 0.2, 'square', 660);
+        break;
+      }
+      case 'bell':
+        this.swing.bell = 1;
+        tone(784, 1.2, 'triangle', 780, 0.12);
+        this.after(0.5, () => tone(784, 1, 'triangle', 780, 0.08));
+        break;
+      case 'anvil':
+        this.swing.anvil = 1;
+        this.add('hitSpark', { x: zoneX('forge') - 18, y: g - 17, height: 0, aim: -1.3 });
+        tone(1320, 0.25, 'triangle', 1240, 0.1);
+        break;
+      case 'door': {
+        const door = DOORS.reduce((a, b) => (Math.abs(x - zoneX('village') - b) < Math.abs(x - zoneX('village') - a) ? b : a));
+        this.add('poof', { x: zoneX('village') + door, y: g });
+        this.addSlime(zoneX('village') + door, g - 8);
+        tone(180, 0.07);
+        this.after(0.12, () => tone(180, 0.07));
+        break;
+      }
+      case 'portal':
+        this.portalTune = (this.portalTune + 1) % PORTAL_PALETTES.length;
+        this.props.portal.options.palette = PORTAL_PALETTES[this.portalTune];
+        this.add('manaBurst', { x: zoneX('frontier'), y: g - 34, palette: PORTAL_PALETTES[this.portalTune] });
+        tone(200, 0.6, 'sawtooth', 900, 0.03);
+        break;
+      case 'fire':
+        this.fireTune = (this.fireTune + 1) % FIRE_PALETTES.length;
+        this.props.fire = spawnEffect('campfire', { x: zoneX('camp'), y: g, palette: FIRE_PALETTES[this.fireTune] });
+        this.firework(zoneX('camp') + (Math.random() - 0.5) * 80, g - 130);
+        break;
+    }
+  }
+
+  private castSpell(spell: SpellId) {
+    const g = this.ground;
+    const across = (t: number) => this.left + this.width * t;
+    const anywhere = () => across(0.15 + Math.random() * 0.7);
+    switch (spell) {
+      case 'fireworks':
+        for (let i = 0; i < 5; i++) this.after(i * 0.35, () => this.firework(anywhere(), g - 90 - Math.random() * 70));
+        break;
+      case 'meteor':
+        for (let i = 0; i < 2; i++) this.after(i * 0.9, () => {
+          this.add('meteor', { x: across(0.35 + i * 0.3), y: g });
+          this.after(0.6, () => { this.shake = 0.5; this.hopAll(330); tone(90, 0.7, 'sawtooth', 30, 0.1); });
+        });
+        break;
+      case 'ice':
+        this.add('iceSpikes', { x: across(0.5), y: g });
+        this.add('iceSpikes', { x: across(0.5), y: g, flip: true });
+        tone(1500, 0.5, 'triangle', 500);
+        break;
+      case 'lightning':
+        for (let i = 0; i < 3; i++) this.after(i * 0.45, () => {
+          this.add('lightning', { x: anywhere(), y: g });
+          this.after(0.5, () => { this.shake = 0.3; tone(120, 0.5, 'sawtooth', 40, 0.08); });
+        });
+        break;
+      case 'slimes':
+        for (let i = 0; i < 6; i++) this.after(i * 0.15, () => { this.addSlime(anywhere(), g - 150); tone(300 + i * 60, 0.1); });
+        break;
+      case 'giant':
+        this.slimes[0].scale = this.slimes[0].scale > 2 ? 1 : 2.6;
+        this.slimes[0].jump(260);
+        this.add('poof', { x: this.slimes[0].x, y: this.slimes[0].y });
+        break;
+      case 'moon':
+        this.moonUntil = this.time + 12;
+        this.hopAll(240);
+        break;
+      case 'snow':
+      case 'rain':
+        this.weather = { kind: spell, until: this.time + 12 };
+        this.wake(12);
+        break;
+      case 'nature':
+        for (let i = 0; i < 5; i++) this.after(i * 0.2, () => {
+          const effect = spawnEffect(i % 2 ? 'bird' : 'butterfly', { x: anywhere(), y: g - 40 - Math.random() * 90, seed: i + 1 });
+          this.effects.push(effect);
+          this.after(7, () => effect.stop());
+        });
+        break;
+      case 'arcane':
+        for (let i = 0; i < 3; i++)
+          this.after(i * 0.3, () => this.add('manaBurst', { x: across(0.25 + i * 0.25), y: g - 20, palette: PORTAL_PALETTES[i] }));
+        break;
+      case 'night':
+      case 'day':
+        if ((spell === 'night') !== (this.nightTarget === 1)) this.options.onToggleSky();
+        break;
+    }
+  }
+
+  // Loop
+
+  /** With reduced motion the realm holds still unless something was asked of it. */
+  private wake(seconds: number) {
+    this.awakeUntil = Math.max(this.awakeUntil, performance.now() + seconds * 1000);
+  }
+
+  private tick = (now: number) => {
+    this.raf = requestAnimationFrame(this.tick);
+    if (this.options.reducedMotion && now > this.awakeUntil) return;
+    const elapsed = (now - this.last) / 1000;
+    if (elapsed < FRAME * 0.9) return;
+    this.last = now;
+    this.update(Math.min(0.05, elapsed));
+    this.render();
+  };
+
+  private update(dt: number) {
+    this.time += dt;
+    const due = this.timers.filter((timer) => timer.at <= this.time);
+    this.timers = this.timers.filter((timer) => timer.at > this.time);
+    for (const timer of due) timer.run();
+
+    const follow = 1 - Math.exp(-dt * 7);
+    this.worldX += (this.target.worldX - this.worldX) * follow;
+    this.focus += (this.target.focus - this.focus) * follow;
+    this.pointer.sway += ((this.options.reducedMotion ? 0 : this.pointer.x - 0.5) * 12 - this.pointer.sway) * dt * 4;
+    this.left = Math.round(
+      Math.max(0, Math.min(WORLD_WIDTH - this.width, this.worldX - this.width * this.focus + this.pointer.sway)),
+    );
+    this.night += Math.max(-dt * 1.6, Math.min(dt * 1.6, this.nightTarget - this.night));
+    this.shake = this.options.reducedMotion ? 0 : Math.max(0, this.shake - dt);
+    for (const key of Object.keys(this.swing) as (keyof typeof this.swing)[])
+      this.swing[key] = Math.max(0, this.swing[key] - dt * 0.55);
+    for (const candle of this.candles) candle.kick = Math.max(0, candle.kick - dt * 2.5);
+    for (const ring of this.rings) ring.age += dt;
+    this.rings = this.rings.filter((ring) => ring.age < 1.3);
+
+    for (const effect of [...this.effects, ...this.visibleProps()]) effect.update(dt);
+    this.effects = this.effects.filter((effect) => !effect.done());
+    if (this.chestOpen) {
+      this.props.chest.update(dt);
+      if (this.props.chest.done()) {
+        this.chestOpen = false;
+        this.props.chest = spawnEffect('chest', { x: zoneX('arena') + 66, y: this.ground });
+        this.add('poof', { x: zoneX('arena') + 66, y: this.ground });
+      }
+    }
+
+    // The signal tower broadcasts faster the further the reader gets.
+    if (this.target.zone === 'tower' && !this.options.reducedMotion && Math.random() < dt * (0.5 + this.target.progress * 2.2))
+      this.rings.push({ x: zoneX('tower'), y: this.ground - 180, age: 0, color: '#8fd8ff' });
+
+    const right = this.left + this.width;
+    const gravity = this.time < this.moonUntil ? 0.22 : 1;
+    this.slimes.forEach((slime, i) => {
+      const home = this.left + this.width * (0.3 + ((i * 0.17) % 0.5));
+      const impact = slime.update(dt, this.ground, this.left, right, home, gravity);
+      if (impact > 380) {
+        this.add('poof', { x: slime.x, y: this.ground });
+        tone(130, 0.1, 'square', 70);
+      }
+    });
+  }
+
+  private inView(x: number, margin = 110) {
+    return x > this.left - margin && x < this.left + this.width + margin;
+  }
+
+  private visibleProps(): Effect[] {
+    const { frog, portal, fire, butterflies } = this.props;
+    const open = this.target.zone === 'frontier' ? Math.min(1, 0.25 + this.target.progress * 1.1) : 0.3;
+    portal.options.width = 9 + open * 17;
+    portal.options.height = 15 + open * 25;
+    return [...this.torches, frog, portal, fire, ...butterflies].filter((effect) => this.inView(effect.options.x));
+  }
+
+  // Painting
+
+  private render() {
+    const { ctx, width, height } = this;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const horizon = this.paintSky();
+    if (this.shake > 0) ctx.translate(0, Math.round((Math.random() - 0.5) * this.shake * 14));
+
+    for (const layer of this.layers) {
+      const haze = lerp(layer.haze.day, layer.haze.night, this.night);
+      this.paintTinted(layer.canvas, Math.round(this.left * layer.parallax), mixRgb(horizon, NIGHT_TINT, this.night * 0.6), haze);
+    }
+    this.paintTinted(this.landmarks, this.left, mixRgb(horizon, NIGHT_TINT, 0.75), this.night * 0.4);
+
+    this.paintWater();
+    this.paintLamps();
+    this.paintToys();
+    this.effectLayer.draw(
+      ctx,
+      [...this.visibleProps(), ...(this.inView(zoneX('arena') + 66) ? [this.props.chest] : []), ...this.effects],
+      this.left,
+    );
+    this.paintRings();
+    for (const slime of this.slimes) slime.draw(ctx, this.left);
+    this.paintWeather(width, height);
+  }
+
+  private paintTinted(source: HTMLCanvasElement, offset: number, color: number[], alpha: number) {
+    const [canvas, ctx] = this.scratch;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, this.width, this.height);
+    ctx.drawImage(source, offset, 0, this.width, this.height, 0, 0, this.width, this.height);
+    if (alpha > 0.01) {
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.fillStyle = rgbCss(color, alpha);
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
+    this.ctx.drawImage(canvas, 0, 0);
+  }
+
+  /** Returns the horizon colour so the other layers can share the same air. */
+  private paintSky(): number[] {
+    const { ctx, width, height, night } = this;
+    const at = zoneIndexAt(this.worldX);
+    const i = Math.min(ZONE_IDS.length - 2, Math.floor(at));
+    const t = at - i;
+    const stops = [0, 1, 2].map((stop) => {
+      const blend = (skies: typeof DAY_SKIES) =>
+        mixRgb(hexToRgb(skies[ZONE_IDS[i]][stop]), hexToRgb(skies[ZONE_IDS[i + 1]][stop]), t);
+      return mixRgb(blend(DAY_SKIES), blend(NIGHT_SKIES), night);
+    });
+
+    const key = `${at.toFixed(2)}|${night.toFixed(2)}`;
+    if (key !== this.sky.key) {
+      this.sky.key = key;
+      const pixels = new Uint32Array(this.sky.image.data.buffer);
+      const bands = 14;
+      const colors = Array.from({ length: bands + 1 }, (_, b) => {
+        const u = b / bands;
+        const c = u < 0.55 ? mixRgb(stops[0], stops[1], u / 0.55) : mixRgb(stops[1], stops[2], (u - 0.55) / 0.45);
+        return (0xff000000 | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0;
+      });
+      for (let y = 0; y < height; y++) {
+        const u = Math.min(1, y / this.ground) * bands;
+        const band = Math.min(bands - 1, Math.floor(u));
+        for (let x = 0; x < width; x++) pixels[y * width + x] = colors[u - band > bayer(x, y) ? band + 1 : band];
+      }
+      this.sky.ctx.putImageData(this.sky.image, 0, 0);
+    }
+    ctx.drawImage(this.sky.canvas, 0, 0);
+
+    if (night > 0.05) {
+      for (let s = 0; s < 90; s++) {
+        const x = Math.floor((hash(s, 1, 60) * width * 1.4 - this.left * 0.03) % (width * 1.4) + width * 1.4) % Math.ceil(width * 1.4);
+        const y = Math.floor(hash(s, 2, 60) ** 1.5 * this.ground * 0.75);
+        const twinkle = 0.45 + 0.55 * Math.sin(this.time * (0.6 + hash(s, 3, 60) * 2) + s);
+        ctx.globalAlpha = Math.max(0, night * twinkle);
+        rect(ctx, x, y, 1, 1, s % 7 ? '#dfe6ff' : '#ffe9a8');
+        if (s % 23 === 0) { rect(ctx, x - 1, y, 3, 1, '#dfe6ff'); rect(ctx, x, y - 1, 1, 3, '#dfe6ff'); }
+      }
+      ctx.globalAlpha = 1;
+    }
+    this.paintOrb();
+    this.paintClouds(mixRgb(stops[1], [255, 255, 255], lerp(0.75, 0.16, night)), mixRgb(stops[1], stops[2], 0.5));
+    return stops[2];
+  }
+
+  private paintOrb() {
+    const { ctx, night } = this;
+    const [cx, cy] = this.orbPosition().map(Math.round);
+    const isMoon = night > 0.5;
+    const r = 12;
+    this.glow(cx, cy, 34, isMoon ? '#9db4ff' : '#ffe79a', 0.3);
+    for (let y = -r; y <= r; y++) {
+      const s = Math.round(Math.sqrt(r * r - y * y));
+      rect(ctx, cx - s, cy + y, s * 2, 1, isMoon ? '#d9e0f7' : '#ffd84a');
+      rect(ctx, cx - s, cy + y, Math.round(s * 1.2), 1, isMoon ? '#f4f6ff' : '#fff0a0');
+    }
+    if (isMoon) for (const [dx, dy, s] of [[-5, -3, 4], [3, 3, 5], [2, -7, 3], [-4, 5, 2]]) rect(ctx, cx + dx, cy + dy, s, s - 1, '#b9c4e6');
+  }
+
+  private paintClouds(light: number[], shade: number[]) {
+    const span = this.width + 180;
+    for (let c = 0; c < 6; c++) {
+      const drift = this.time * (1.2 + hash(c, 1, 70) * 2) - this.left * (0.05 + c * 0.012);
+      const x = Math.round((((hash(c, 2, 70) * span + drift) % span) + span) % span) - 90;
+      const y = Math.round(26 + hash(c, 3, 70) * this.ground * 0.36);
+      for (let row = 0; row < 4; row++) {
+        const w = [18, 38, 58, 46][row] * (0.7 + hash(c, 4, 70) * 0.6);
+        rect(this.ctx, x - w / 2 + (row === 0 ? 6 : 0), y + row * 4, w, 4, rgbCss(row === 3 ? shade : light, 0.62));
+      }
+    }
+  }
+
+  /** A stepped halo, so light keeps the same chunky edge as the art. */
+  private glow(x: number, y: number, radius: number, color: string, strength: number) {
+    const { ctx } = this;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = color;
+    ctx.globalAlpha = strength / 4;
+    for (let step = 1; step <= 4; step++) {
+      const r = (radius * step) / 4;
+      for (let row = -r; row < r; row += 2) {
+        const s = Math.round(Math.sqrt(Math.max(0, r * r - row * row)) / 2) * 2;
+        ctx.fillRect(Math.round(x - s), Math.round(y + row), s * 2, 2);
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  private paintWater() {
+    const x = zoneX('wilds') - this.left;
+    if (!this.inView(zoneX('wilds'))) return;
+    for (let row = 0; row < LAKE_DEPTH - 1; row++) {
+      const half = lakeHalfWidth(row);
+      rect(this.ctx, x - half, this.ground + row, half * 2, 1, ['#58b4ec', '#3a94d8', '#2b7cc2', '#2369ab', '#1d5792'][Math.min(4, row >> 2)]);
+      for (let i = 0; i < 5; i++) {
+        const w = 5 + hash(i, row, 80) * 12;
+        const travel = (hash(row, i, 81) * 120 + this.time * (5 + row * 0.5) * (row % 2 ? 1 : -1)) % 110;
+        const wx = ((travel + 110) % 110) - 55;
+        if (row % 3 === 0 && Math.abs(wx + w / 2) + w / 2 < half - 2) rect(this.ctx, x + wx, this.ground + row, w, 1, '#a9e2ff');
+      }
+    }
+    // A kayak, because the lake deserves one.
+    const bob = Math.round(Math.sin(this.time * 1.4));
+    const kx = Math.round(x + 14 + Math.sin(this.time * 0.25) * 10);
+    const ky = this.ground + 1 + bob;
+    rect(this.ctx, kx - 16, ky, 32, 3, '#e8643a');
+    rect(this.ctx, kx - 13, ky + 3, 26, 2, '#a83a22');
+    rect(this.ctx, kx - 19, ky - 1, 5, 2, '#e8643a');
+    rect(this.ctx, kx + 14, ky - 1, 5, 2, '#e8643a');
+    rect(this.ctx, kx - 4, ky, 8, 1, '#3a1410');
+    for (let i = -9; i <= 9; i++) rect(this.ctx, kx + i, ky - 3 - Math.round(i * 0.45), 1, 1, '#ffe07a');
+  }
+
+  private paintLamps() {
+    const { zone, progress } = this.target;
+    const current = ZONE_IDS.indexOf(zone);
+    for (const lamp of this.lamps) {
+      if (!this.inView(lamp.x, 40)) continue;
+      const lampZone = ZONE_IDS.indexOf(lamp.zone);
+      if (lampZone > current || (lampZone === current && progress < lamp.at)) continue;
+      const x = Math.round(lamp.x - this.left);
+      const flicker = 0.85 + 0.15 * Math.sin(this.time * 5 + lamp.x);
+      this.glow(x + lamp.w / 2, lamp.y + lamp.h / 2, lamp.w + 13, lamp.color, (0.16 + this.night * 0.3) * flicker);
+      rect(this.ctx, x, lamp.y, lamp.w, lamp.h, lamp.color);
+      if (lamp.w > 4 && lamp.w < 12) {
+        rect(this.ctx, x + lamp.w / 2, lamp.y, 1, lamp.h, '#8a5932');
+        rect(this.ctx, x, lamp.y + lamp.h / 2, lamp.w, 1, '#8a5932');
+      }
+    }
+  }
+
+  private paintToys() {
+    const { ctx, ground: g, swing } = this;
+    const at = (zone: (typeof ZONE_IDS)[number], dx = 0) => Math.round(zoneX(zone) + dx - this.left);
+    const wobble = (energy: number, speed: number) => Math.sin(this.time * speed) * energy;
+
+    if (this.inView(zoneX('arena'))) {
+      const x = at('arena', -66);
+      const sway = Math.round(wobble(swing.gong, 22) * 4);
+      for (const side of [-15, 13]) rect(ctx, x + side, g - 38, 3, 38, '#8a2f2b');
+      rect(ctx, x - 19, g - 40, 38, 3, '#b5443a');
+      rect(ctx, x - 19, g - 40, 38, 1, '#e57a5a');
+      for (let y = -11; y <= 11; y++) {
+        const s = Math.round(Math.sqrt(121 - y * y));
+        rect(ctx, x - s + sway, g - 20 + y, s * 2, 1, Math.abs(y) > 8 ? '#a8680f' : '#d8a428');
+        if (Math.abs(y) < 9) rect(ctx, x - s + 2 + sway, g - 20 + y, s, 1, '#f0c43c');
+      }
+      rect(ctx, x - 4 + sway, g - 24, 8, 8, swing.gong > 0.5 ? '#ffffff' : '#fff0a0');
+      rect(ctx, x - 8, g - 37, 1, 6, '#d8c8a8');
+      rect(ctx, x + 7, g - 37, 1, 6, '#d8c8a8');
+    }
+
+    if (this.inView(zoneX('tower'))) {
+      const x = at('tower');
+      const y = g - 180;
+      const tilt = Math.round(Math.sin(this.time * 0.7) * 3 + wobble(swing.dish, 26) * 3);
+      for (let i = -13; i <= 13; i++) {
+        const depth = Math.round((1 - (i / 13) ** 2) * 9);
+        const shift = Math.round((i * tilt) / 9);
+        rect(ctx, x + i, y + shift, 1, depth + 1, i < -2 ? '#f2f6fd' : '#c1cbe0');
+        rect(ctx, x + i, y + shift + depth, 1, 2, '#6e7a96');
+      }
+      rect(ctx, x - Math.round(tilt / 3), y - 8, 1, 10, '#9aa6ba');
+      rect(ctx, x - 1 - Math.round(tilt / 3), y - 10, 3, 3, swing.dish > 0.3 ? '#ffffff' : '#ff6a5a');
+    }
+
+    if (this.inView(zoneX('keep'))) {
+      const built = this.target.zone === 'keep' ? Math.min(1, 0.25 + this.target.progress * 1.5) : 1;
+      this.candles.forEach((candle, i) => {
+        const x = at('keep', (i - 5) * 13);
+        const jump = Math.round(Math.sin(candle.kick * Math.PI) * 9);
+        const breathe = Math.sin(this.time * 1.3 + i) * 2;
+        const body = Math.max(4, candle.body * built);
+        const bottom = Math.round(g - 40 - (candle.height + breathe) * built - jump);
+        const [dark, base, light] = candle.up ? ['#0d6b52', '#24c38f', '#9affdc'] : ['#7c1f36', '#e5475f', '#ffb0b4'];
+        rect(ctx, x, bottom - body - 6, 1, body + 12, light);
+        rect(ctx, x - 4, bottom - body, 9, body, dark);
+        rect(ctx, x - 3, bottom - body + 1, 7, body - 2, base);
+        rect(ctx, x - 3, bottom - body + 1, 2, body - 2, light);
+        if (this.night > 0.3) this.glow(x, bottom - body / 2, 13, base, 0.16 * this.night);
+      });
+    }
+
+    if (this.inView(zoneX('academy'))) {
+      const x = at('academy') + Math.round(wobble(swing.bell, 11) * 5);
+      const y = g - 90;
+      [3, 4, 5, 5, 6, 6, 7, 9].forEach((s, row) => {
+        rect(ctx, x - s, y + 3 + row * 2, s * 2, 2, '#d8a428');
+        rect(ctx, x - s, y + 3 + row * 2, s, 2, '#ffe07a');
+      });
+      rect(ctx, x - 1 - Math.round(wobble(swing.bell, 11) * 3), y + 19, 3, 3, '#7a4a0c');
+    }
+
+    if (this.inView(zoneX('forge'))) {
+      const x = at('forge', -18);
+      const dip = swing.anvil > 0.85 ? 1 : 0;
+      rect(ctx, x - 14, g - 17 + dip, 26, 5, '#8590a8');
+      rect(ctx, x - 14, g - 17 + dip, 26, 1, '#e4ebf6');
+      rect(ctx, x + 10, g - 16 + dip, 6, 3, '#6b758c');
+      rect(ctx, x - 6, g - 12 + dip, 12, 5, '#555e74');
+      rect(ctx, x - 10, g - 7, 20, 7, '#434a5e');
+      rect(ctx, x - 10, g - 7, 20, 1, '#8590a8');
+      if (swing.anvil > 0.4) this.glow(x, g - 17, 18, '#ff8a2a', swing.anvil * 0.4);
+    }
+  }
+
+  private paintRings() {
+    for (const ring of this.rings) {
+      const r = 8 + ring.age * 90;
+      this.ctx.globalAlpha = Math.max(0, 1 - ring.age / 1.3) * 0.8;
+      this.ctx.fillStyle = ring.color;
+      const steps = Math.ceil(r * 3);
+      for (let i = 0; i < steps; i++) {
+        const angle = (i / steps) * Math.PI * 2;
+        this.ctx.fillRect(Math.round(ring.x - this.left + Math.cos(angle) * r), Math.round(ring.y + Math.sin(angle) * r), 2, 2);
+      }
+    }
+    this.ctx.globalAlpha = 1;
+  }
+
+  private paintWeather(width: number, height: number) {
+    if (!this.weather) return;
+    const left = this.weather.until - this.time;
+    if (left <= 0) {
+      this.weather = null;
+      return;
+    }
+    const count = Math.round(130 * Math.min(1, left / 2, (12 - left) / 1.5));
+    const snow = this.weather.kind === 'snow';
+    for (let i = 0; i < count; i++) {
+      const speed = snow ? 26 + hash(i, 1, 90) * 30 : 260 + hash(i, 1, 90) * 130;
+      const y = (hash(i, 2, 90) * height + this.time * speed) % height;
+      const x = (hash(i, 3, 90) * width + (snow ? Math.sin(this.time + i) * 9 : -y * 0.18) + width) % width;
+      if (snow) rect(this.ctx, x, y, i % 4 ? 1 : 2, i % 4 ? 1 : 2, '#f4f8ff');
+      else rect(this.ctx, x, y, 1, 6, '#9fd4ff');
+    }
+  }
+}
+
+const TOYS_BY_ZONE: Partial<Record<(typeof ZONE_IDS)[number], ToyId[]>> = {
+  arena: ['gong', 'chest'],
+  wilds: ['frog', 'lake'],
+  tower: ['dish'],
+  keep: ['candles'],
+  academy: ['bell'],
+  forge: ['anvil'],
+  frontier: ['portal'],
+  camp: ['fire'],
+};

@@ -1,18 +1,11 @@
+import ContactSection from '@/components/ContactSection';
+import ProjectSection from '@/components/ProjectSection';
 
-import React from 'react';
-import Navigation from '../components/Navigation';
-import ContactSection from '../components/ContactSection';
-import ProjectSection from '../components/ProjectSection'
-
-const Projects = () => {
-
-  return (
-    <div className="min-h-screen">
-      <Navigation />
-      <ProjectSection />
-      <ContactSection />
-    </div>
-  );
-};
+const Projects = () => (
+  <>
+    <ProjectSection />
+    <ContactSection />
+  </>
+);
 
 export default Projects;

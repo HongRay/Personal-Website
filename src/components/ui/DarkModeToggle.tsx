@@ -1,40 +1,24 @@
-import React, { useEffect, useState } from 'react';
 import { Moon, SunMedium } from 'lucide-react';
+import { useTheme } from 'next-themes';
 
-const DarkModeToggleButton: React.FC = () => {
-  const [isDark, setIsDark] = useState(() => localStorage.getItem('theme') === 'dark');
-
-  useEffect(() => {
-    if (isDark) {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
-    }
-  }, [isDark]);
+const DarkModeToggleButton = () => {
+  const { resolvedTheme, setTheme } = useTheme();
+  const isDark = resolvedTheme !== 'light';
 
   return (
     <button
-      onClick={() => setIsDark(!isDark)}
-      className={`w-16 h-8 flex items-center rounded-full p-1 transition duration-300 ${
-        isDark ? 'bg-[#254194]/80' : 'bg-gray-300'
-      }`}
-      aria-label="Toggle Theme"
+      type="button"
+      onClick={() => setTheme(isDark ? 'light' : 'dark')}
+      className="flex h-8 w-16 items-center border-4 border-border bg-muted p-0.5"
+      aria-label={isDark ? 'Switch to day' : 'Switch to night'}
     >
-      <div
-        className={`w-6 h-6 rounded-full flex items-center justify-center transform transition-transform duration-300 shadow-md ${
-          isDark
-            ? 'translate-x-8 bg-gray-300'
-            : 'translate-x-0 bg-yellow-500'
+      <span
+        className={`grid h-5 w-5 place-items-center transition-transform duration-200 ${
+          isDark ? 'translate-x-8 bg-[#dfe6ff] text-[#141a3a]' : 'translate-x-0 bg-[#fabc2d] text-[#141a3a]'
         }`}
       >
-        {isDark ? (
-          <Moon className="w-4 h-4 text-[#254194]" />
-        ) : (
-          <SunMedium className="w-4 h-4 text-white" />
-        )}
-      </div>
+        {isDark ? <Moon className="h-4 w-4" /> : <SunMedium className="h-4 w-4" />}
+      </span>
     </button>
   );
 };
