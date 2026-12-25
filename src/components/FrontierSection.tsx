@@ -2,7 +2,7 @@ import Belief from './Belief';
 import Stage from './world/Stage';
 
 const FrontierSection = () => (
-  <Stage id="frontier" zone="frontier" className="min-h-[260svh] pb-0">
+  <Stage id="frontier" zone="frontier" className="min-h-[200svh] pb-0">
     <div className="sticky top-0 flex h-[100svh] items-start justify-center px-5 pt-[13svh]">
       <h2 className="world-text max-w-5xl text-center font-display text-[1.7rem] leading-tight sm:text-4xl lg:text-5xl">
         <Belief lit />

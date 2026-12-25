@@ -1,16 +1,19 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { useTheme } from 'next-themes';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
-import { cameraFor, StagedSection } from '@/lib/world/camera';
+import { cameraFor, StagedSection, WIDE_SCREEN } from '@/lib/world/camera';
 import type { WorldEngine } from '@/lib/world/engine';
 import { setSound } from '@/lib/world/sound';
 import { ToyId, TOYS } from '@/lib/world/toys';
 import { ZoneId } from '@/lib/world/zones';
+import { useSky } from './sky-context';
 import { World, WorldContext } from './world-context';
 
 const FOUND_KEY = 'realm-found';
-const WIDE_SCREEN = 1024;
+/** Zones that are always shown at night. */
+const NIGHT_ZONES: readonly ZoneId[] = ['tower'];
+/** Long enough that jumping past a night zone does not flash the page. */
+const NIGHTFALL_MS = 200;
 
 const loadFound = (): Set<ToyId> => {
   try {
@@ -27,7 +30,7 @@ const WorldProvider = ({ children }: { children: ReactNode }) => {
   const labelsRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<WorldEngine | null>(null);
   const { pathname } = useLocation();
-  const { resolvedTheme, setTheme } = useTheme();
+  const { isNight, toggle: toggleSky, setScene } = useSky();
   const reducedMotion = useReducedMotion();
   const [zone, setZone] = useState<ZoneId>('arena');
   const [found, setFound] = useState(loadFound);
@@ -36,9 +39,8 @@ const WorldProvider = ({ children }: { children: ReactNode }) => {
 
   const foundRef = useRef(found);
 
-  const isNight = resolvedTheme !== 'light';
-  const themeRef = useRef({ isNight, setTheme });
-  themeRef.current = { isNight, setTheme };
+  const skyRef = useRef({ isNight, toggleSky });
+  skyRef.current = { isNight, toggleSky };
 
   const syncCamera = useCallback((jump = false) => {
     const elements = [...document.querySelectorAll<HTMLElement>('[data-zone]')];
@@ -63,7 +65,7 @@ const WorldProvider = ({ children }: { children: ReactNode }) => {
       element.style.setProperty('--progress', Math.min(1, Math.max(0, offset / travel)).toFixed(3));
       element.style.setProperty('--enter', Math.min(1, Math.max(0, 1 + offset / viewport)).toFixed(3));
     });
-    const target = cameraFor(sections, window.scrollY, viewport);
+    const target = cameraFor(sections, window.scrollY, window.innerWidth, viewport);
     setZone(target.zone);
     engineRef.current?.setTarget(target, jump);
   }, []);
@@ -74,9 +76,9 @@ const WorldProvider = ({ children }: { children: ReactNode }) => {
     void import('@/lib/world/engine').then(({ WorldEngine }) => {
       if (cancelled || !canvasRef.current || !labelsRef.current) return;
       engineRef.current = new WorldEngine(canvasRef.current, labelsRef.current, {
-        night: themeRef.current.isNight,
+        night: skyRef.current.isNight,
         reducedMotion,
-        onToggleSky: () => themeRef.current.setTheme(themeRef.current.isNight ? 'light' : 'dark'),
+        onToggleSky: () => skyRef.current.toggleSky(),
         onToy: (id) => {
           setLatest(id);
           setFound((previous) => {
@@ -98,6 +100,12 @@ const WorldProvider = ({ children }: { children: ReactNode }) => {
   }, [reducedMotion, syncCamera]);
 
   useEffect(() => engineRef.current?.setNight(isNight), [isNight]);
+
+  // Drones hunt at night. The visitor's own choice of sky returns on the way out.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setScene(NIGHT_ZONES.includes(zone) ? 'dark' : null), NIGHTFALL_MS);
+    return () => window.clearTimeout(timer);
+  }, [zone, setScene]);
 
   useEffect(() => {
     foundRef.current = found;

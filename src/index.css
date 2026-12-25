@@ -194,6 +194,11 @@
   }
 
   /* Four offset shadows draw a border with notched corners. */
+  /* Night falls gently on anything with a face of its own. */
+  .pixel-panel, .hud {
+    transition: background-color 0.5s, color 0.5s;
+  }
+
   .pixel-panel {
     @apply bg-card text-card-foreground;
     border: 0;

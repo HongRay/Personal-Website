@@ -95,7 +95,7 @@ export class Slime {
     this.arriving = false;
     const impact = this.vy;
     this.y = ground;
-    this.vx *= 0.72;
+    this.vx *= 0.72 ** (dt * 30);
     const away = home - this.x;
     if (strolling || Math.abs(away) > 40) {
       // Bounce along with the reader, each hop drifting towards its place in the parade.
@@ -111,7 +111,7 @@ export class Slime {
       return impact;
     }
     this.vy = 0;
-    this.vx *= 0.8;
+    this.vx *= 0.8 ** (dt * 30);
     this.nextHop -= dt;
     if (this.nextHop <= 0) {
       this.nextHop = 1.2 + Math.random() * 2.4;

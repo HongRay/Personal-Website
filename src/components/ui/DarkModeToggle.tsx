@@ -1,14 +1,13 @@
 import { Moon, SunMedium } from 'lucide-react';
-import { useTheme } from 'next-themes';
+import { useSky } from '@/components/world/sky-context';
 
 const DarkModeToggleButton = () => {
-  const { resolvedTheme, setTheme } = useTheme();
-  const isDark = resolvedTheme !== 'light';
+  const { isNight: isDark, toggle } = useSky();
 
   return (
     <button
       type="button"
-      onClick={() => setTheme(isDark ? 'light' : 'dark')}
+      onClick={toggle}
       className="flex h-8 w-16 items-center border-4 border-border bg-muted p-0.5"
       aria-label={isDark ? 'Switch to day' : 'Switch to night'}
     >

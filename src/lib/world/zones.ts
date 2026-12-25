@@ -8,9 +8,14 @@ export const ZONE_IDS = [
 
 export type ZoneId = (typeof ZONE_IDS)[number];
 
-export const ZONE_SPACING = 470;
-const FIRST_ZONE_X = 360;
-export const WORLD_WIDTH = FIRST_ZONE_X * 2 + ZONE_SPACING * (ZONE_IDS.length - 1);
+/**
+ * Where each zone stands. The gaps are wider where the text panel swaps from right
+ * to left, because the landmark swaps too and the camera has less ground to cover.
+ */
+const ZONE_X: Record<ZoneId, number> = {
+  arena: 360, wilds: 830, tower: 1470, keep: 1940, academy: 2620, forge: 3090, village: 3560, frontier: 4030, camp: 4500,
+};
+export const WORLD_WIDTH = ZONE_X.camp + 360;
 
 export const ZONE_LABELS: Record<ZoneId, string> = {
   arena: 'The Arena',
@@ -24,11 +29,16 @@ export const ZONE_LABELS: Record<ZoneId, string> = {
   camp: 'Last Campfire',
 };
 
-export const zoneX = (zone: ZoneId) => FIRST_ZONE_X + ZONE_IDS.indexOf(zone) * ZONE_SPACING;
+export const zoneX = (zone: ZoneId) => ZONE_X[zone];
 
 /** Position along the realm as a fractional zone index, used to blend skies. */
-export const zoneIndexAt = (worldX: number) =>
-  Math.min(ZONE_IDS.length - 1, Math.max(0, (worldX - FIRST_ZONE_X) / ZONE_SPACING));
+export const zoneIndexAt = (worldX: number) => {
+  const next = ZONE_IDS.findIndex((zone) => zoneX(zone) > worldX);
+  if (next === 0) return 0;
+  if (next < 0) return ZONE_IDS.length - 1;
+  const from = zoneX(ZONE_IDS[next - 1]);
+  return next - 1 + (worldX - from) / (zoneX(ZONE_IDS[next]) - from);
+};
 
 /** Sky gradient stops: top, middle, horizon. */
 export type Sky = readonly [string, string, string];

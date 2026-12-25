@@ -1,4 +1,4 @@
-import { CameraTarget } from './camera';
+import { CameraTarget, KING_GAP, panelEdge, realmSize, WIDE_SCREEN } from './camera';
 import { bayer, createSurface, Ctx, hash, hexToRgb, lerp, mixRgb, rect, rgbCss } from './draw';
 import { Effect, EffectLayer, EffectName, EffectOptions, PALETTES, spawnEffect } from './effects';
 import { buildLamps, LAKE_DEPTH, lakeHalfWidth, paintLandmarks } from './landmarks';
@@ -26,6 +26,8 @@ interface Ring { x: number; y: number; age: number; color: string }
 interface Timer { at: number; run: () => void }
 
 const FRAME = 1 / 30;
+/** While the view is moving it is redrawn more often, to keep up with the page. */
+const FRAME_MOVING = 1 / 60;
 /** Seconds into each effect when its sound is due, read from the pixelfx sources. */
 const FIREWORK_BURST = 0.42;
 const METEOR_HIT = 0.62;
@@ -33,8 +35,6 @@ const LIGHTNING_HIT = 0.76;
 const ICE_SHATTER = 1.42;
 const SPLASH_HIT = 0.16;
 const CHEST_COLLECT = 2.55;
-const TARGET_HEIGHT = 290;
-const MIN_WIDTH = 190;
 const COMPANIONS = 3;
 const MAX_SLIMES = 12;
 const NIGHT_TINT = hexToRgb('#0b1238');
@@ -76,9 +76,9 @@ export class WorldEngine {
   private sky!: { canvas: HTMLCanvasElement; ctx: Ctx; image: ImageData; key: string };
   private effectLayer!: EffectLayer;
 
-  private target: CameraTarget = { worldX: zoneX('arena'), focus: 0.5, zone: 'arena', progress: 0 };
+  private target: CameraTarget = { worldX: zoneX('arena'), left: 0, party: 0.5, focus: 0.5, zone: 'arena', progress: 0 };
   private worldX = this.target.worldX;
-  private focus = this.target.focus;
+  private party = this.target.party;
   private left = 0;
   private pointer = { x: 0.5, sway: 0 };
 
@@ -112,8 +112,10 @@ export class WorldEngine {
   private weather: { kind: 'snow' | 'rain'; until: number } | null = null;
   private moonUntil = 0;
   private stroll = { direction: 0, until: 0 };
-  /** Camera position before the pointer sways it, and its smoothed speed in pixels a second. */
+  /** Camera position before the pointer sways it. */
   private track = 0;
+  /** Where the parade has walked to in the world, and its smoothed speed in pixels a second. */
+  private trail = 0;
   private pace = 0;
 
   constructor(
@@ -167,7 +169,8 @@ export class WorldEngine {
     this.target = target;
     if (jump || this.options.reducedMotion) {
       this.worldX = target.worldX;
-      this.focus = target.focus;
+      this.track = target.left;
+      this.party = target.party;
     }
     this.wake(0.2);
   }
@@ -200,9 +203,7 @@ export class WorldEngine {
   private resize = () => {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const scale = Math.max(2, Math.round(Math.min(vh / TARGET_HEIGHT, vw / MIN_WIDTH)));
-    const width = Math.ceil(vw / scale);
-    const height = Math.ceil(vh / scale);
+    const { scale, width, height } = realmSize(vw, vh);
     // Mobile browsers resize as their toolbar slides away; ignore those small steps.
     if (width === this.width && height <= this.height && this.height - height < 60) return;
     Object.assign(this, { scale, width, height });
@@ -356,23 +357,18 @@ export class WorldEngine {
     this.sound('spark', x);
   }
 
-  /** Screen fractions for the slimes, their king and his speech, clear of the text panels. */
-  private court() {
-    const { focus } = this.target;
-    // On phones the campfire is in the middle, so the slimes sit to one side of it.
-    if (this.width < 300 && this.target.zone === 'camp') return { slimes: 0.8, king: 0.2, from: 0.02, to: 0.98 };
-    if (this.width < 300) return { slimes: 0.55, king: 0.3, from: 0.02, to: 0.98 };
-    if (Math.abs(focus - 0.5) < 0.15) return { slimes: 0.17, king: 0.07, from: 0.01, to: 0.99 };
-    const edge = this.panelEdge();
-    return focus > 0.5
-      ? { slimes: 0.4, king: 0.49, from: Math.max(0.435, edge), to: 0.99 }
-      : { slimes: 0.43, king: 0.51, from: 0.01, to: Math.min(0.55, 1 - edge) };
+  /** Where the king stands, as a screen fraction. */
+  private throne() {
+    if (this.width < 300 && this.target.zone === 'camp') return 0.2;
+    return this.party + KING_GAP / this.width;
   }
 
-  /** How far across the screen a side panel reaches. Mirrors .stage-panel in index.css, plus a small gap. */
-  private panelEdge() {
+  /** The stretch of screen his speech may cover, clear of the text panels. */
+  private speechRoom() {
     const screen = this.width * this.scale;
-    return (Math.min(672, screen / 2) - 48 + 16) / screen;
+    if (screen < WIDE_SCREEN || Math.abs(this.target.focus - 0.5) < 0.15) return { from: 0.01, to: 0.99 };
+    const edge = panelEdge(screen);
+    return this.target.focus > 0.5 ? { from: edge, to: 0.99 } : { from: 0.01, to: 1 - edge };
   }
 
   private say(text: string) {
@@ -620,11 +616,16 @@ export class WorldEngine {
     this.raf = requestAnimationFrame(this.tick);
     if (this.options.reducedMotion && now > this.awakeUntil) return;
     const elapsed = (now - this.last) / 1000;
-    if (elapsed < FRAME * 0.9) return;
+    // The slack lets screens that refresh a little faster than 60 Hz use every frame.
+    if (elapsed < (this.isMoving() ? FRAME_MOVING * 0.75 : FRAME * 0.9)) return;
     this.last = now;
     this.update(Math.min(0.05, elapsed));
     this.render();
   };
+
+  private isMoving() {
+    return !!this.grabbed || this.time < this.stroll.until || Math.abs(this.target.left - this.track) > 0.5;
+  }
 
   private update(dt: number) {
     this.time += dt;
@@ -632,15 +633,16 @@ export class WorldEngine {
     this.timers = this.timers.filter((timer) => timer.at > this.time);
     for (const timer of due) timer.run();
 
-    const follow = 1 - Math.exp(-dt * 7);
+    const follow = 1 - Math.exp(-dt * 9);
     this.worldX += (this.target.worldX - this.worldX) * follow;
-    this.focus += (this.target.focus - this.focus) * follow;
+    this.track += (this.target.left - this.track) * follow;
+    this.party += (this.target.party - this.party) * follow;
     this.pointer.sway += ((this.options.reducedMotion ? 0 : this.pointer.x - 0.5) * 12 - this.pointer.sway) * dt * 4;
     const edge = WORLD_WIDTH - this.width;
-    const track = Math.round(Math.max(0, Math.min(edge, this.worldX - this.width * this.focus)));
-    const travelled = track - this.track;
-    this.track = track;
-    this.left = Math.max(0, Math.min(edge, track + Math.round(this.pointer.sway)));
+    this.left = Math.max(0, Math.min(edge, Math.round(this.track) + Math.round(this.pointer.sway)));
+    const trail = this.track + this.width * this.party;
+    const travelled = trail - this.trail;
+    this.trail = trail;
     this.pace += (travelled / dt - this.pace) * (1 - Math.exp(-dt * 10));
     this.night += Math.max(-dt * 1.6, Math.min(dt * 1.6, this.nightTarget - this.night));
     this.shake = this.options.reducedMotion ? 0 : Math.max(0, this.shake - dt);
@@ -668,16 +670,16 @@ export class WorldEngine {
 
     const right = this.left + this.width;
     const gravity = this.time < this.moonUntil ? 0.22 : 1;
-    const court = this.court();
-    const gather = this.left + this.width * court.slimes;
+    const gather = this.left + this.width * this.party;
     this.updateSpeech();
-    const stroll = Math.abs(this.pace) > 3 ? Math.sign(this.pace) : this.time < this.stroll.until ? this.stroll.direction : 0;
-    // The parade travels with the camera and treads the ground passing below, so it never falls behind.
+    // They always face the way the reader is heading.
+    const stroll = Math.abs(this.pace) > 3 || this.time < this.stroll.until ? this.stroll.direction : 0;
+    // The parade is carried along by the scroll, legs and hops included, so it never falls behind.
     this.king.x += travelled;
     for (const slime of this.slimes) slime.x += travelled;
     // The king keeps his place beside the slimes, and wanders after his leader when it strays.
     const stray = Math.max(-40, Math.min(40, this.slimes[0].x - gather));
-    const throne = this.left + this.width * court.king;
+    const throne = this.left + this.width * this.throne();
     if (this.options.reducedMotion) this.king.settle(throne);
     else this.king.update(dt, throne + (Math.abs(stray) < 30 ? 0 : stray), stroll, Math.abs(this.pace), this.left, right);
     // A bigger crowd stands closer together, and shifts over so everyone fits on screen.
@@ -737,7 +739,7 @@ export class WorldEngine {
     this.paintMarkers();
     this.paintWeather(width, height);
     if (this.time < this.speech.until) {
-      const { from, to } = this.court();
+      const { from, to } = this.speechRoom();
       const bubble = drawBubble(ctx, this.speech.text, Math.round(this.king.x - this.left), this.ground - 56, width * from, width * to);
       // Labels sit on a layer above, so cut them away where he is speaking.
       const k = this.scale / LABEL_SCALE;

@@ -1,9 +1,9 @@
 import { Analytics } from '@vercel/analytics/react';
-import { ThemeProvider } from 'next-themes';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import Navigation from './components/Navigation';
 import ScrollToTop from './components/ScrollToTop';
 import RealmHud from './components/world/RealmHud';
+import SkyProvider from './components/world/SkyProvider';
 import WorldProvider from './components/world/WorldProvider';
 import About from './pages/About';
 import Experience from './pages/Experience';
@@ -15,7 +15,7 @@ import ProjectDetail from './pages/ProjectPopup';
 import Skills from './pages/Skills';
 
 const App = () => (
-  <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
+  <SkyProvider>
     <Analytics />
     <BrowserRouter>
       <ScrollToTop />
@@ -38,7 +38,7 @@ const App = () => (
         <RealmHud />
       </WorldProvider>
     </BrowserRouter>
-  </ThemeProvider>
+  </SkyProvider>
 );
 
 export default App;
