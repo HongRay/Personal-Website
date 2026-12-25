@@ -201,6 +201,99 @@
       0 10px rgb(8 11 32 / 0.45);
   }
 
+  /* A chapter panel keeps the shared frame and takes its accent, frame tint and one detail from its theme. */
+  .chapter-panel {
+    @apply relative;
+  }
+
+  .chapter-panel[data-theme='tower'] {
+    --highlight: 196 100% 25%;
+    --border: 204 72% 25%;
+  }
+
+  .chapter-panel[data-theme='keep'] {
+    --highlight: 166 100% 20%;
+    --border: 176 70% 20%;
+  }
+
+  .chapter-panel[data-theme='academy'] {
+    --highlight: 10 78% 38%;
+    --border: 22 52% 29%;
+  }
+
+  .dark .chapter-panel[data-theme='tower'] {
+    --highlight: 189 95% 62%;
+    --border: 200 62% 45%;
+  }
+
+  .dark .chapter-panel[data-theme='keep'] {
+    --highlight: 158 74% 56%;
+    --border: 172 52% 37%;
+  }
+
+  .dark .chapter-panel[data-theme='academy'] {
+    --highlight: 17 100% 72%;
+    --border: 25 45% 48%;
+  }
+
+  .chapter-strip {
+    @apply overflow-hidden border-b-4 border-border;
+    box-sizing: content-box;
+    image-rendering: pixelated;
+  }
+
+  .chapter-body {
+    @apply p-5 sm:px-7 sm:pt-4;
+  }
+
+  /* Short laptop screens: tighten the gaps so the whole panel clears the status bar. */
+  @media (min-width: 1024px) and (max-height: 800px) {
+    .chapter-body {
+      @apply pb-3 pt-3;
+    }
+
+    .chapter-body > :not(:first-child) {
+      @apply mt-3;
+    }
+
+    .chapter-body img[width='1200'] {
+      @apply object-cover object-top;
+      max-height: 12rem;
+    }
+  }
+
+  /* Tower: the panel sits inside a targeting frame. */
+  .chapter-panel[data-theme='tower']::before {
+    @apply pointer-events-none absolute;
+    content: '';
+    inset: -10px;
+    --ink: linear-gradient(hsl(var(--highlight)) 0 0);
+    background: var(--ink) 0 0 / 28px 4px, var(--ink) 0 0 / 4px 28px, var(--ink) 100% 0 / 28px 4px, var(--ink) 100% 0 / 4px 28px,
+      var(--ink) 0 100% / 28px 4px, var(--ink) 0 100% / 4px 28px, var(--ink) 100% 100% / 28px 4px, var(--ink) 100% 100% / 4px 28px;
+    background-repeat: no-repeat;
+  }
+
+  .chapter-bullet {
+    @apply mt-[0.45em] h-2.5 w-2.5 shrink-0 rotate-45 bg-highlight;
+  }
+
+  /* Academy: points are a to-do list that gets ticked off while scrolling. */
+  .chapter-panel[data-theme='academy'] .chapter-bullet {
+    @apply relative mt-[0.25em] h-4 w-4 rotate-0 border-2 border-border bg-transparent;
+  }
+
+  .chapter-panel[data-theme='academy'] .chapter-bullet::after {
+    @apply absolute text-highlight;
+    content: '';
+    left: 1px;
+    top: 4px;
+    width: 2px;
+    height: 4px;
+    background: currentColor;
+    box-shadow: 2px 2px, 4px 4px, 6px 2px, 8px 0, 10px -2px, 12px -4px, 14px -6px;
+    opacity: clamp(0, (var(--progress) * 5 - var(--i)) * 4 - 4, 1);
+  }
+
   .pixel-button {
     @apply inline-flex items-center justify-center gap-2 px-5 py-3 text-lg font-bold leading-none;
     background: #fabc2d;
@@ -268,6 +361,20 @@
 
   .hud-button {
     @apply flex h-10 min-w-10 items-center justify-center gap-2 px-2 font-medium hover:bg-muted;
+  }
+
+  /* Fixed width, so nothing beside it moves when the label changes. */
+  .hud-sound {
+    @apply h-8 w-[7.25rem] whitespace-nowrap text-sm font-bold;
+  }
+
+  .hud-sound[aria-pressed='false'] {
+    background: hsl(var(--highlight));
+    color: hsl(var(--card));
+  }
+
+  .hud-sound[aria-pressed='false']:hover {
+    background: hsl(var(--foreground));
   }
 
   .skip-link {
@@ -386,6 +493,10 @@
 
   .rise, .deal, .step, .lit-word {
     transform: none;
+    opacity: 1;
+  }
+
+  .chapter-panel[data-theme='academy'] .chapter-bullet::after {
     opacity: 1;
   }
 

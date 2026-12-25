@@ -1,5 +1,10 @@
 import { ball, bayer, createSurface, Ctx, hash, hexToRgb, Ramp, rect } from './draw';
+import { SCENES } from './scenes';
+import { BACKDROP_REACH } from './scenes/scene';
 import { zoneX } from './zones';
+
+/** How fast the layer the zone scenes paint their backdrops on moves. */
+export const NEAR_PARALLAX = 0.58;
 
 /** Parallax layers from far to near. Painted once, then only scrolled. */
 export interface Layer {
@@ -94,12 +99,15 @@ export function buildBackdrop(viewWidth: number, height: number, ground: number,
       for (let x = 4; x < w; x += 7 + Math.floor(hash(x, 0, 5) * 14))
         pine(ctx, x, Math.round(top(x)) + 4, 14 + Math.floor(hash(x, 1, 5) * 14), x);
     }),
-    make(0.58, { night: 0.28, day: 0.12 }, (ctx, w) => {
+    make(NEAR_PARALLAX, { night: 0.28, day: 0.12 }, (ctx, w, at) => {
+      const built = SCENES.filter((scene) => scene.paintBackdrop).map((scene) => ({ scene, cx: Math.round(at(zoneX(scene.zone))) }));
       for (let x = 0; x < w; x += 15 + Math.floor(hash(x, 0, 7) * 34)) {
+        if (built.some(({ cx }) => Math.abs(x - cx) < BACKDROP_REACH)) continue;
         const h = 36 + Math.floor(hash(x, 1, 7) * 34);
         if (hash(x, 2, 7) > 0.72) autumnTree(ctx, x, ground + 3, h, x);
         else pine(ctx, x, ground + 3, h, x);
       }
+      for (const { scene, cx } of built) scene.paintBackdrop!(ctx, cx, ground);
     }),
   ];
 }

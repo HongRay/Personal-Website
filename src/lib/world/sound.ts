@@ -1,26 +1,220 @@
-/** Small synthesised blips. Silent until the visitor switches sound on. */
+/**
+ * Plays the realm's sound files (public/audio, credits beside them).
+ * Nothing is downloaded and nothing is heard until the visitor switches sound on.
+ */
+interface Sound {
+  files: readonly string[];
+  /** How loud it sits in the mix, 0 to 1. */
+  volume: number;
+  /** Random pitch and volume change per play, so repeats differ. Tunes and timed sounds keep it small. */
+  vary?: number;
+}
+
+const SOUNDS = {
+  spark: { files: ['spark'], volume: 0.22, vary: 0.12 },
+  poof: { files: ['poof'], volume: 0.3, vary: 0.1 },
+  slime: { files: ['slime-1', 'slime-2'], volume: 0.6, vary: 0.1 },
+  slimePop: { files: ['slime-pop'], volume: 0.4, vary: 0.05 },
+  slimeLand: { files: ['slime-land'], volume: 0.6, vary: 0.08 },
+  slimeGrow: { files: ['slime-grow'], volume: 0.35 },
+  slimeShrink: { files: ['slime-shrink'], volume: 0.35 },
+  fanfare: { files: ['fanfare'], volume: 0.35, vary: 0 },
+  gong: { files: ['gong'], volume: 0.85, vary: 0.015 },
+  chestOpen: { files: ['chest-open'], volume: 0.7, vary: 0 },
+  chestCollect: { files: ['chest-collect'], volume: 0.3, vary: 0 },
+  sunrise: { files: ['sunrise'], volume: 0.35, vary: 0 },
+  nightfall: { files: ['nightfall'], volume: 0.4, vary: 0 },
+  frog: { files: ['frog'], volume: 0.45, vary: 0.08 },
+  splash: { files: ['splash'], volume: 0.75, vary: 0.08 },
+  radarPing: { files: ['radar-ping'], volume: 0.32, vary: 0 },
+  jammer: { files: ['jammer'], volume: 0.35 },
+  ticker: { files: ['ticker'], volume: 0.25 },
+  marketBell: { files: ['market-bell'], volume: 0.5, vary: 0.01 },
+  schoolBell: { files: ['school-bell'], volume: 0.6, vary: 0.01 },
+  anvil: { files: ['anvil'], volume: 0.5 },
+  knock: { files: ['knock'], volume: 0.75, vary: 0.05 },
+  portal: { files: ['portal'], volume: 0.45 },
+  mana: { files: ['mana'], volume: 0.4, vary: 0.01 },
+  fireFlare: { files: ['fire-flare'], volume: 0.5, vary: 0.08 },
+  fireworkLaunch: { files: ['firework-launch'], volume: 0.13, vary: 0.05 },
+  fireworkBang: { files: ['firework-1', 'firework-2'], volume: 0.75, vary: 0.08 },
+  meteorFall: { files: ['meteor-fall'], volume: 0.45, vary: 0.02 },
+  meteorHit: { files: ['meteor-hit'], volume: 0.95, vary: 0.05 },
+  thunder: { files: ['thunder-1', 'thunder-2'], volume: 0.95, vary: 0.06 },
+  iceGrow: { files: ['ice-grow'], volume: 0.6, vary: 0.02 },
+  iceShatter: { files: ['ice-shatter'], volume: 0.7 },
+  lowGravity: { files: ['low-gravity'], volume: 0.4, vary: 0 },
+  birds: { files: ['birds'], volume: 0.4, vary: 0.03 },
+} as const satisfies Record<string, Sound>;
+
+/** `period` is the repeating part of the file, which runs a little longer so mp3 padding is never heard. */
+const LOOPS = {
+  rain: { file: 'rain-loop', volume: 0.4, period: 7 },
+  snow: { file: 'snow-loop', volume: 0.35, period: 8 },
+} as const;
+
+export type SoundName = keyof typeof SOUNDS;
+export type LoopName = keyof typeof LOOPS;
+
+export interface PlayOptions {
+  /** -1 is hard left, 1 is hard right. */
+  pan?: number;
+  /** Playback speed, which also shifts the pitch. */
+  rate?: number;
+  volume?: number;
+}
+
+interface Voice { source: AudioBufferSourceNode; gain: GainNode }
+
+const MAX_VOICES = 18;
+const DEFAULT_VARY = 0.04;
+const LOOP_START = 0.1;
+/** Matches how the falling rain and snow thin in and out on screen. */
+const LOOP_FADE_IN = 1.5;
+const LOOP_FADE_OUT = 2;
+
 let context: AudioContext | null = null;
+let input: AudioNode | null = null;
 let enabled = false;
+const buffers = new Map<string, AudioBuffer>();
+const loading = new Set<string>();
+const turns = new Map<SoundName, number>();
+let voices: Voice[] = [];
+/** The weather in progress. It is remembered while sound is off, so switching on mid-shower works. */
+let bed: { name: LoopName; endsAt: number; voice: Voice | null } | null = null;
 
 export function setSound(on: boolean) {
   enabled = on;
   if (on) {
-    context ??= new AudioContext();
-    void context.resume();
+    context ??= createContext();
+    wakeContext();
+    void loadAll();
+    startBed();
+  } else if (context) {
+    for (const voice of voices) release(voice, 0.05);
+    if (bed) bed.voice = null;
+    setTimeout(wakeContext, 120);
   }
 }
 
-export function tone(frequency: number, length = 0.15, type: OscillatorType = 'square', slideTo = frequency, volume = 0.05) {
-  if (!enabled || !context) return;
+export function play(name: SoundName, { pan = 0, rate = 1, volume = 1 }: PlayOptions = {}) {
+  if (!enabled || !context || document.hidden) return;
+  const sound: Sound = SOUNDS[name];
+  const turn = turns.get(name) ?? 0;
+  turns.set(name, turn + 1);
+  const buffer = buffers.get(sound.files[turn % sound.files.length]);
+  if (!buffer) return;
+  const vary = sound.vary ?? DEFAULT_VARY;
+  const wobble = () => 1 + (Math.random() * 2 - 1) * vary;
+  const voice = startVoice(buffer, sound.volume * volume * wobble(), pan);
+  voice.source.playbackRate.value = rate * wobble();
+  voice.source.start();
+}
+
+/** Fades a looping bed in, holds it, and fades it out again by the time the seconds are up. */
+export function playLoop(name: LoopName, seconds: number) {
+  if (bed?.voice) release(bed.voice, bed.name === name ? 0.3 : 0.8);
+  bed = { name, endsAt: performance.now() + seconds * 1000, voice: null };
+  startBed();
+}
+
+export function stopLoop() {
+  if (bed?.voice) release(bed.voice, 0.3);
+  bed = null;
+}
+
+function createContext() {
+  const made = new AudioContext();
+  const limiter = made.createDynamicsCompressor();
+  limiter.threshold.value = -10;
+  limiter.knee.value = 6;
+  limiter.ratio.value = 12;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.2;
+  // The limiter adds make-up gain of its own, so the master sits after it to pull that back.
+  const master = made.createGain();
+  master.gain.value = 0.85;
+  limiter.connect(master).connect(made.destination);
+  input = limiter;
+  document.addEventListener('visibilitychange', wakeContext);
+  return made;
+}
+
+/** The context only runs while sound is on and the tab can be seen. */
+function wakeContext() {
+  const change = enabled && !document.hidden ? context?.resume() : context?.suspend();
+  change?.catch(() => {});
+}
+
+async function loadAll() {
+  const files = [...Object.values(SOUNDS).flatMap((sound) => [...sound.files]), ...Object.values(LOOPS).map((loop) => loop.file)];
+  await Promise.all(files.map(load));
+  startBed();
+}
+
+/** A file that fails stays silent, and is tried again the next time sound is switched on. */
+async function load(file: string) {
+  if (!context || buffers.has(file) || loading.has(file)) return;
+  loading.add(file);
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}audio/${file}.mp3`);
+    if (response.ok) buffers.set(file, await context.decodeAudioData(await response.arrayBuffer()));
+  } catch {
+    // No sound is better than a broken page.
+  } finally {
+    loading.delete(file);
+  }
+}
+
+/** Wires up a voice, dropping the oldest one-shot when too many overlap. The caller starts it. */
+function startVoice(buffer: AudioBuffer, volume: number, pan = 0): Voice {
+  if (voices.length >= MAX_VOICES) {
+    const oldest = voices.find((voice) => voice !== bed?.voice);
+    if (oldest) release(oldest, 0.05);
+  }
+  const source = context!.createBufferSource();
+  source.buffer = buffer;
+  const gain = context!.createGain();
+  gain.gain.value = volume;
+  const panner = context!.createStereoPanner();
+  panner.pan.value = Math.max(-1, Math.min(1, pan));
+  source.connect(gain).connect(panner).connect(input!);
+  const voice = { source, gain };
+  voices.push(voice);
+  source.onended = () => {
+    voices = voices.filter((other) => other !== voice);
+    panner.disconnect();
+  };
+  return voice;
+}
+
+function release(voice: Voice, seconds: number) {
+  const now = context!.currentTime;
+  const level = voice.gain.gain;
+  const current = level.value;
+  level.cancelScheduledValues(now);
+  level.setValueAtTime(current, now);
+  level.linearRampToValueAtTime(0, now + seconds);
+  voice.source.stop(now + seconds);
+  voices = voices.filter((other) => other !== voice);
+}
+
+function startBed() {
+  if (!enabled || !context || !bed || bed.voice) return;
+  const { file, volume, period } = LOOPS[bed.name];
+  const buffer = buffers.get(file);
+  const seconds = (bed.endsAt - performance.now()) / 1000;
+  if (!buffer || seconds < LOOP_FADE_OUT) return;
+  const voice = startVoice(buffer, 0);
   const now = context.currentTime;
-  const oscillator = context.createOscillator();
-  const gain = context.createGain();
-  oscillator.type = type;
-  oscillator.frequency.setValueAtTime(frequency, now);
-  oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + length);
-  gain.gain.setValueAtTime(volume, now);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + length);
-  oscillator.connect(gain).connect(context.destination);
-  oscillator.start(now);
-  oscillator.stop(now + length);
+  const fadeOut = Math.max(now + 0.1, now + seconds - LOOP_FADE_OUT);
+  const fadeIn = Math.min(now + LOOP_FADE_IN, fadeOut);
+  voice.gain.gain.setValueAtTime(0, now);
+  voice.gain.gain.linearRampToValueAtTime(volume, fadeIn);
+  voice.gain.gain.setValueAtTime(volume, fadeOut);
+  voice.gain.gain.linearRampToValueAtTime(0, now + seconds);
+  Object.assign(voice.source, { loop: true, loopStart: LOOP_START, loopEnd: LOOP_START + period });
+  voice.source.start(now, LOOP_START);
+  voice.source.stop(now + seconds);
+  bed.voice = voice;
 }

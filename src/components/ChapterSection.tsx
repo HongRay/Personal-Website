@@ -1,6 +1,7 @@
 import { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { Chapter } from '@/lib/information/journey';
+import ChapterStrip from './chapter/ChapterStrip';
 import PhotoFrame from './PhotoFrame';
 import SitePreview from './SitePreview';
 import Stage from './world/Stage';
@@ -11,34 +12,37 @@ const ChapterSection = ({ chapter }: { chapter: Chapter }) => {
   return (
     <Stage id={chapter.zone} zone={chapter.zone} focus={onLeft ? 0.74 : 0.26} className="lg:min-h-[210svh]">
       <div className={`stage-panel stage-panel-pinned ${onLeft ? 'stage-panel-left' : 'stage-panel-right'}`}>
-        <article className="pixel-panel rise p-5 sm:p-7">
-          <header className="flex items-start justify-between gap-5">
-            <div>
-              <p className="font-semibold text-highlight">{chapter.status}</p>
-              <h2 className="mt-1 font-display text-4xl leading-none sm:text-5xl">{chapter.title}</h2>
-              <p className="mt-2 text-lg font-medium">{chapter.role}</p>
+        <article data-theme={chapter.zone} className="pixel-panel chapter-panel rise">
+          <ChapterStrip zone={chapter.zone} />
+          <div className="chapter-body">
+            <header className="flex items-start justify-between gap-5">
+              <div>
+                <p className="font-semibold text-highlight">{chapter.status}</p>
+                <h2 className="mt-1 font-display text-4xl leading-none sm:text-5xl">{chapter.title}</h2>
+                <p className="mt-2 text-lg font-medium">{chapter.role}</p>
+              </div>
+              {chapter.photo && <PhotoFrame photo={chapter.photo} angle={3} className="w-28 shrink-0 sm:w-36" />}
+            </header>
+            {chapter.preview && <SitePreview preview={chapter.preview} className="mt-4" />}
+            <p className="mt-4 leading-relaxed text-muted-foreground">{chapter.body}</p>
+            {chapter.points && <ul className="mt-4 space-y-2">
+              {chapter.points.map((point, i) => (
+                <li key={point} className="step flex items-start gap-3" style={{ '--i': i } as CSSProperties}>
+                  <span className="chapter-bullet" aria-hidden="true" />
+                  {point}
+                </li>
+              ))}
+            </ul>}
+            <div className="mt-5 flex flex-wrap gap-3">
+              {chapter.link && (
+                <a href={chapter.link.href} target="_blank" rel="noopener noreferrer" className="pixel-button">
+                  {chapter.link.label}
+                </a>
+              )}
+              <Link to={`/experience/${chapter.experienceId}`} state={{ fromIndex: true }} className="pixel-button pixel-button-quiet">
+                Read more
+              </Link>
             </div>
-            {chapter.photo && <PhotoFrame photo={chapter.photo} angle={3} className="w-28 shrink-0 sm:w-36" />}
-          </header>
-          {chapter.preview && <SitePreview preview={chapter.preview} className="mt-4" />}
-          <p className="mt-4 leading-relaxed text-muted-foreground">{chapter.body}</p>
-          {chapter.points && <ul className="mt-4 space-y-2">
-            {chapter.points.map((point, i) => (
-              <li key={point} className="step flex items-start gap-3" style={{ '--i': i } as CSSProperties}>
-                <span className="mt-[0.45em] h-2.5 w-2.5 shrink-0 rotate-45 bg-highlight" aria-hidden="true" />
-                {point}
-              </li>
-            ))}
-          </ul>}
-          <div className="mt-5 flex flex-wrap gap-3">
-            {chapter.link && (
-              <a href={chapter.link.href} target="_blank" rel="noopener noreferrer" className="pixel-button">
-                {chapter.link.label}
-              </a>
-            )}
-            <Link to={`/experience/${chapter.experienceId}`} state={{ fromIndex: true }} className="pixel-button pixel-button-quiet">
-              Read more
-            </Link>
           </div>
         </article>
       </div>

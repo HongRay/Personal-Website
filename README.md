@@ -21,6 +21,8 @@ To view the website, observe the url the website is running on. (typically it sh
 | `src/lib/world/zones.ts` | The zones, their names and their day and night skies |
 | `src/lib/world/camera.ts` | Turns the scroll position into a camera position |
 | `src/lib/world/landmarks.ts`, `scenery.ts` | Paint the buildings, trees and mountains |
+| `src/lib/world/scenes/` | The drone station, trading district and schoolhouse, each with its own still and moving art |
+| `src/lib/world/sound.ts` | Plays the sounds in `public/audio` once a visitor switches sound on |
 | `src/lib/world/toys.ts` | Everything that can be poked, listed under "Secrets" |
 | `src/lib/world/spells.ts` | The effects visitors can set off from the icons |
 | `src/lib/world/engine.ts` | Runs the scene, input and reactions |

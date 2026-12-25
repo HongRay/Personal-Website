@@ -39,9 +39,10 @@ const RealmHud = () => {
       <p aria-live="polite" className="hidden w-44 truncate text-right text-sm text-muted-foreground lg:block">
         {latestToy && (found.size === TOYS.length ? 'Every secret found. Well played.' : latestToy.name)}
       </p>
-      <div className="ml-auto flex items-center gap-1">
-        <button type="button" onClick={toggleSound} className="hud-button" aria-pressed={soundOn} aria-label="Sound">
+      <div className="ml-auto flex items-center gap-2">
+        <button type="button" onClick={toggleSound} className="hud-button hud-sound" aria-pressed={soundOn} aria-label="Sound">
           {soundOn ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+          <span>{soundOn ? 'Sound on' : 'Sound off'}</span>
         </button>
         <QuestLog />
       </div>

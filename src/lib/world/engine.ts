@@ -1,12 +1,15 @@
 import { CameraTarget } from './camera';
 import { bayer, createSurface, Ctx, hash, hexToRgb, lerp, mixRgb, rect, rgbCss } from './draw';
 import { Effect, EffectLayer, EffectName, EffectOptions, PALETTES, spawnEffect } from './effects';
-import { buildLamps, LAKE_DEPTH, lakeHalfWidth, Lamp, paintLandmarks } from './landmarks';
+import { buildLamps, LAKE_DEPTH, lakeHalfWidth, paintLandmarks } from './landmarks';
 import { King } from './king';
 import { ARROW_HEIGHT, CLICK_LABEL, drawArrow, drawLabel, labelHeight, labelWidth } from './marker';
-import { buildBackdrop, Layer } from './scenery';
+import { buildBackdrop, Layer, NEAR_PARALLAX } from './scenery';
+import { SCENES } from './scenes';
+import type { Lamp } from './scenes/kit';
+import type { Candle, SceneFrame, ZoneScene } from './scenes/scene';
 import { Slime } from './slime';
-import { tone } from './sound';
+import { play, PlayOptions, playLoop, SoundName, stopLoop } from './sound';
 import { drawBubble, LINES, ROYAL_REPLIES } from './speech';
 import { SpellId } from './spells';
 import { DOORS, HITBOXES, ToyId } from './toys';
@@ -19,11 +22,17 @@ interface EngineOptions {
   onToggleSky: () => void;
 }
 
-interface Candle { height: number; body: number; up: boolean; kick: number }
 interface Ring { x: number; y: number; age: number; color: string }
 interface Timer { at: number; run: () => void }
 
 const FRAME = 1 / 30;
+/** Seconds into each effect when its sound is due, read from the pixelfx sources. */
+const FIREWORK_BURST = 0.42;
+const METEOR_HIT = 0.62;
+const LIGHTNING_HIT = 0.76;
+const ICE_SHATTER = 1.42;
+const SPLASH_HIT = 0.16;
+const CHEST_COLLECT = 2.55;
 const TARGET_HEIGHT = 290;
 const MIN_WIDTH = 190;
 const COMPANIONS = 3;
@@ -92,7 +101,7 @@ export class WorldEngine {
   private candles: Candle[] = Array.from({ length: 11 }, (_, i) => ({
     height: 10 + hash(i, 1, 40) * 34, body: 12 + hash(i, 2, 40) * 16, up: hash(i, 3, 40) > 0.4, kick: 0,
   }));
-  private swing = { gong: 0, bell: 0, dish: 0, anvil: 0 };
+  private swing = { gong: 0, bell: 0, dish: 0, anvil: 0, candles: 0 };
 
   private slimes: Slime[] = [];
   private recruits = 0;
@@ -130,6 +139,7 @@ export class WorldEngine {
   }
 
   destroy() {
+    stopLoop();
     cancelAnimationFrame(this.raf);
     window.removeEventListener('resize', this.resize);
     window.removeEventListener('pointermove', this.onPointerMove);
@@ -172,7 +182,6 @@ export class WorldEngine {
   burstAt(clientX: number, clientY: number) {
     const [x, y] = this.toWorld(clientX, clientY);
     this.spark(x, y);
-    tone(520, 0.12, 'square', 1040);
   }
 
   cast(spell: SpellId) {
@@ -316,7 +325,7 @@ export class WorldEngine {
     slime.release(still ? 0 : vx * 0.9, still ? 0 : vy * 0.9);
     this.grabbed = null;
     this.canvas.style.cursor = '';
-    this.poke('slime');
+    this.poke('slime', slime.x);
   };
 
   // Reactions
@@ -325,12 +334,26 @@ export class WorldEngine {
     this.timers.push({ at: this.time + delay, run });
   }
 
+  /** Returns false when the realm is too busy to show another effect. */
   private add(name: EffectName, options: EffectOptions) {
-    if (this.effects.length < 14) this.effects.push(spawnEffect(name, { seed: 1 + Math.floor(Math.random() * 60), ...options }));
+    if (this.effects.length >= 14) return false;
+    this.effects.push(spawnEffect(name, { seed: 1 + Math.floor(Math.random() * 60), ...options }));
+    return true;
+  }
+
+  /** Plays a sound from where it happens on screen. Things out of view stay quiet. */
+  private sound(name: SoundName, x = this.left + this.width / 2, options: PlayOptions = {}) {
+    if (this.inView(x)) play(name, { pan: ((x - this.left) / this.width - 0.5) * 1.4, ...options });
+  }
+
+  /** Runs on the frame an effect reaches a moment, so its sound and picture land together. */
+  private onBeat(moment: number, run: () => void) {
+    this.after(moment - FRAME, run);
   }
 
   private spark(x: number, y: number) {
     this.add('hitSpark', { x, y, height: 0, aim: -1.2 + Math.random() * 0.8, flip: Math.random() > 0.5 });
+    this.sound('spark', x);
   }
 
   /** Screen fractions for the slimes, their king and his speech, clear of the text panels. */
@@ -340,7 +363,16 @@ export class WorldEngine {
     if (this.width < 300 && this.target.zone === 'camp') return { slimes: 0.8, king: 0.2, from: 0.02, to: 0.98 };
     if (this.width < 300) return { slimes: 0.55, king: 0.3, from: 0.02, to: 0.98 };
     if (Math.abs(focus - 0.5) < 0.15) return { slimes: 0.17, king: 0.07, from: 0.01, to: 0.99 };
-    return focus > 0.5 ? { slimes: 0.4, king: 0.49, from: 0.435, to: 0.99 } : { slimes: 0.43, king: 0.51, from: 0.01, to: 0.55 };
+    const edge = this.panelEdge();
+    return focus > 0.5
+      ? { slimes: 0.4, king: 0.49, from: Math.max(0.435, edge), to: 0.99 }
+      : { slimes: 0.43, king: 0.51, from: 0.01, to: Math.min(0.55, 1 - edge) };
+  }
+
+  /** How far across the screen a side panel reaches. Mirrors .stage-panel in index.css, plus a small gap. */
+  private panelEdge() {
+    const screen = this.width * this.scale;
+    return (Math.min(672, screen / 2) - 48 + 16) / screen;
   }
 
   private say(text: string) {
@@ -363,8 +395,9 @@ export class WorldEngine {
   }
 
   private firework(x: number, y: number) {
-    this.add('firework', { x, y, palette: FIREWORKS[Math.floor(Math.random() * FIREWORKS.length)] });
-    tone(300, 0.5, 'triangle', 1400, 0.03);
+    if (!this.add('firework', { x, y, palette: FIREWORKS[Math.floor(Math.random() * FIREWORKS.length)] })) return;
+    this.sound('fireworkLaunch', x);
+    this.onBeat(FIREWORK_BURST, () => this.sound('fireworkBang', x));
   }
 
   private hopAll(power: number) {
@@ -389,6 +422,12 @@ export class WorldEngine {
     if (index < 0) return;
     const [leaver] = this.slimes.splice(index, 1);
     this.add('poof', { x: leaver.x, y: leaver.y });
+    this.sound('poof', leaver.x);
+  }
+
+  private toggleSky() {
+    this.sound(this.nightTarget ? 'sunrise' : 'nightfall', this.left + this.orbPosition()[0]);
+    this.options.onToggleSky();
   }
 
   private react(id: ToyId, x: number) {
@@ -399,10 +438,10 @@ export class WorldEngine {
         this.king.show('wave', 3.5);
         this.say(ROYAL_REPLIES[Math.floor(Math.random() * ROYAL_REPLIES.length)]);
         this.hopAll(190);
-        [523, 659, 784].forEach((f, i) => this.after(i * 0.1, () => tone(f, 0.14)));
+        this.sound('fanfare', this.king.x);
         break;
       case 'slime':
-        tone(220, 0.18, 'square', 480);
+        this.sound('slime', x);
         break;
       case 'gong':
         this.swing.gong = 1;
@@ -410,16 +449,16 @@ export class WorldEngine {
         this.rings.push({ x: zoneX('arena') - 66, y: g - 19, age: 0, color: '#ffe07a' });
         this.after(0.16, () => this.rings.push({ x: zoneX('arena') - 66, y: g - 19, age: 0, color: '#fabc2d' }));
         this.hopAll(260);
-        tone(98, 1.6, 'triangle', 92, 0.16);
-        tone(147, 1.1, 'sine', 140, 0.08);
+        this.sound('gong', zoneX('arena') - 66);
         break;
       case 'chest':
+        if (this.chestOpen) break;
         this.chestOpen = true;
-        [660, 880, 1175].forEach((f, i) => this.after(0.9 + i * 0.09, () => tone(f, 0.16)));
+        this.sound('chestOpen', zoneX('arena') + 66);
+        this.onBeat(CHEST_COLLECT, () => this.sound('chestCollect', zoneX('arena') + 66));
         break;
       case 'orb':
-        this.options.onToggleSky();
-        tone(440, 0.3, 'triangle', 660);
+        this.toggleSky();
         break;
       case 'frog':
         this.add('poof', { x: zoneX('wilds') - 84, y: g });
@@ -427,20 +466,28 @@ export class WorldEngine {
           x: zoneX('wilds') - 84, y: g, flip: Math.random() > 0.5,
           palette: [undefined, PALETTES.gold, PALETTES.arcane, PALETTES.spirit][Math.floor(Math.random() * 4)],
         });
-        tone(160, 0.12, 'sawtooth', 90);
+        this.sound('poof', zoneX('wilds') - 84, { volume: 0.6 });
+        this.after(0.12, () => this.sound('frog', zoneX('wilds') - 84));
         break;
-      case 'lake':
-        this.add('splash', { x: Math.max(zoneX('wilds') - 40, Math.min(zoneX('wilds') + 44, x)), y: g + 5 });
-        tone(700, 0.2, 'sine', 180, 0.08);
+      case 'lake': {
+        const at = Math.max(zoneX('wilds') - 40, Math.min(zoneX('wilds') + 44, x));
+        this.add('splash', { x: at, y: g + 5 });
+        this.onBeat(SPLASH_HIT, () => this.sound('splash', at));
         break;
+      }
       case 'dish':
+        // Scenes animate from this energy, so a reaction runs its course before the next.
+        if (this.swing.dish > 0) break;
         this.swing.dish = 1;
         for (let i = 0; i < 4; i++) this.after(i * 0.16, () => {
           this.rings.push({ x: zoneX('tower'), y: g - 180, age: 0, color: '#8fd8ff' });
-          tone(880 + i * 220, 0.1);
+          this.sound('radarPing', zoneX('tower'), { rate: 1 + i * 0.06 });
         });
+        // Four pings find the drones, then the jammer brings them down.
+        this.after(0.3, () => this.sound('jammer', zoneX('tower')));
         break;
       case 'candles': {
+        if (!this.swing.candles) this.swing.candles = 1;
         const near = Math.round((x - zoneX('keep')) / 13) + 5;
         this.candles.forEach((candle, i) => {
           const distance = Math.abs(i - near);
@@ -449,38 +496,41 @@ export class WorldEngine {
             if (distance < 2) candle.up = !candle.up;
             candle.height = 8 + Math.random() * 38;
             candle.kick = 1;
+            this.sound('ticker', zoneX('keep') + (i - 5) * 13, { rate: candle.up ? 1.2 : 0.8 });
           });
         });
-        tone(330, 0.2, 'square', 660);
+        this.after(0.3, () => this.sound('marketBell', zoneX('keep')));
         break;
       }
       case 'bell':
+        if (this.swing.bell > 0) break;
         this.swing.bell = 1;
-        tone(784, 1.2, 'triangle', 780, 0.12);
-        this.after(0.5, () => tone(784, 1, 'triangle', 780, 0.08));
+        this.sound('schoolBell', zoneX('academy'));
         break;
       case 'anvil':
         this.swing.anvil = 1;
         this.add('hitSpark', { x: zoneX('forge') - 18, y: g - 17, height: 0, aim: -1.3 });
-        tone(1320, 0.25, 'triangle', 1240, 0.1);
+        this.sound('anvil', zoneX('forge') - 18);
         break;
       case 'door': {
         const door = DOORS.reduce((a, b) => (Math.abs(x - zoneX('village') - b) < Math.abs(x - zoneX('village') - a) ? b : a));
         this.add('poof', { x: zoneX('village') + door, y: g });
         this.addSlime(zoneX('village') + door, g - 8);
-        tone(180, 0.07);
-        this.after(0.12, () => tone(180, 0.07));
+        this.sound('knock', zoneX('village') + door);
+        this.after(0.3, () => this.sound('slimePop', zoneX('village') + door));
         break;
       }
       case 'portal':
         this.portalTune = (this.portalTune + 1) % PORTAL_PALETTES.length;
         this.props.portal.options.palette = PORTAL_PALETTES[this.portalTune];
         this.add('manaBurst', { x: zoneX('frontier'), y: g - 34, palette: PORTAL_PALETTES[this.portalTune] });
-        tone(200, 0.6, 'sawtooth', 900, 0.03);
+        this.sound('portal', zoneX('frontier'));
+        this.sound('mana', zoneX('frontier'), { volume: 0.6 });
         break;
       case 'fire':
         this.fireTune = (this.fireTune + 1) % FIRE_PALETTES.length;
         this.props.fire = spawnEffect('campfire', { x: zoneX('camp'), y: g, palette: FIRE_PALETTES[this.fireTune] });
+        this.sound('fireFlare', zoneX('camp'));
         this.firework(zoneX('camp') + (Math.random() - 0.5) * 80, g - 130);
         break;
     }
@@ -496,51 +546,65 @@ export class WorldEngine {
         break;
       case 'meteor':
         for (let i = 0; i < 2; i++) this.after(i * 0.9, () => {
-          this.add('meteor', { x: across(0.35 + i * 0.3), y: g });
-          this.after(0.6, () => { this.shake = 0.5; this.hopAll(330); tone(90, 0.7, 'sawtooth', 30, 0.1); });
+          const x = across(0.35 + i * 0.3);
+          if (!this.add('meteor', { x, y: g })) return;
+          this.sound('meteorFall', x);
+          this.onBeat(METEOR_HIT, () => { this.shake = 0.5; this.hopAll(330); this.sound('meteorHit', x); });
         });
         break;
       case 'ice':
         this.add('iceSpikes', { x: across(0.5), y: g });
         this.add('iceSpikes', { x: across(0.5), y: g, flip: true });
-        tone(1500, 0.5, 'triangle', 500);
+        this.sound('iceGrow', across(0.5));
+        this.onBeat(ICE_SHATTER, () => this.sound('iceShatter', across(0.5)));
         break;
       case 'lightning':
         for (let i = 0; i < 3; i++) this.after(i * 0.45, () => {
-          this.add('lightning', { x: anywhere(), y: g });
-          this.after(0.5, () => { this.shake = 0.3; tone(120, 0.5, 'sawtooth', 40, 0.08); });
+          const x = anywhere();
+          if (!this.add('lightning', { x, y: g })) return;
+          this.onBeat(LIGHTNING_HIT, () => { this.shake = 0.3; this.sound('thunder', x); });
         });
         break;
       case 'slimes':
-        for (let i = 0; i < 6; i++) this.after(i * 0.15, () => { this.addSlime(across(0.12 + i * 0.15), -10, 0); tone(300 + i * 60, 0.1); });
+        for (let i = 0; i < 6; i++) this.after(i * 0.15, () => {
+          this.addSlime(across(0.12 + i * 0.15), -10, 0);
+          this.sound('slimePop', across(0.12 + i * 0.15), { rate: 0.85 + i * 0.08 });
+        });
         break;
       case 'giant':
         this.slimes[0].scale = this.slimes[0].scale > 2 ? 1 : 2.6;
         this.slimes[0].jump(260);
         this.add('poof', { x: this.slimes[0].x, y: this.slimes[0].y });
+        this.sound(this.slimes[0].scale > 2 ? 'slimeGrow' : 'slimeShrink', this.slimes[0].x);
         break;
       case 'moon':
         this.moonUntil = this.time + 12;
+        this.sound('lowGravity');
         this.hopAll(240);
         break;
       case 'snow':
       case 'rain':
         this.weather = { kind: spell, until: this.time + 12 };
+        playLoop(spell, 12);
         this.wake(12);
         break;
       case 'nature':
         for (let i = 0; i < 5; i++) this.after(i * 0.2, () => {
           const effect = spawnEffect(i % 2 ? 'bird' : 'butterfly', { x: anywhere(), y: g - 40 - Math.random() * 90, seed: i + 1 });
           this.effects.push(effect);
+          if (i % 2) this.sound('birds', effect.options.x, { rate: 1 + i * 0.04, volume: 1.2 - i * 0.2 });
           this.after(7, () => effect.stop());
         });
         break;
       case 'arcane':
         for (let i = 0; i < 3; i++)
-          this.after(i * 0.3, () => this.add('manaBurst', { x: across(0.25 + i * 0.25), y: g - 20, palette: PORTAL_PALETTES[i] }));
+          this.after(i * 0.3, () => {
+            this.add('manaBurst', { x: across(0.25 + i * 0.25), y: g - 20, palette: PORTAL_PALETTES[i] });
+            this.sound('mana', across(0.25 + i * 0.25), { rate: 1 + i * 0.12 });
+          });
         break;
       case 'sky':
-        this.options.onToggleSky();
+        this.toggleSky();
         break;
     }
   }
@@ -594,6 +658,7 @@ export class WorldEngine {
         this.chestOpen = false;
         this.props.chest = spawnEffect('chest', { x: zoneX('arena') + 66, y: this.ground });
         this.add('poof', { x: zoneX('arena') + 66, y: this.ground });
+        this.sound('poof', zoneX('arena') + 66);
       }
     }
 
@@ -625,8 +690,8 @@ export class WorldEngine {
       const impact = slime.update(dt, this.ground, this.left, right, home, stroll, gravity);
       if (impact > 380) {
         this.add('poof', { x: slime.x, y: this.ground });
-        tone(130, 0.1, 'square', 70);
-      }
+        this.sound('slimeLand', slime.x, { rate: 1.15 - slime.scale * 0.17 });
+      } else if (impact > 200 && slime.scale > 2) this.sound('slimeLand', slime.x, { rate: 0.7, volume: 0.8 });
     });
   }
 
@@ -654,11 +719,13 @@ export class WorldEngine {
       const haze = lerp(layer.haze.day, layer.haze.night, this.night);
       this.paintTinted(layer.canvas, Math.round(this.left * layer.parallax), mixRgb(horizon, NIGHT_TINT, this.night * 0.6), haze);
     }
+    this.paintScenes('paintBehind');
     this.paintTinted(this.landmarks, this.left, mixRgb(horizon, NIGHT_TINT, 0.75), this.night * 0.4);
 
     this.paintWater();
     this.paintLamps();
     this.paintToys();
+    this.paintScenes('paintFront');
     this.effectLayer.draw(
       ctx,
       [...this.visibleProps(), ...(this.inView(zoneX('arena') + 66) ? [this.props.chest] : []), ...this.effects],
@@ -870,6 +937,27 @@ export class WorldEngine {
     }
   }
 
+  /** The moving parts of zones that have a scene module. */
+  private paintScenes(part: 'paintBehind' | 'paintFront') {
+    for (const scene of SCENES) if (scene[part] && this.inView(zoneX(scene.zone), 260)) scene[part]!(this.sceneFrame(scene));
+  }
+
+  private sceneFrame({ zone }: ZoneScene): SceneFrame {
+    const active = this.target.zone === zone;
+    const middle = this.width / 2;
+    return {
+      ctx: this.ctx, g: this.ground, width: this.width, height: this.height, time: this.time, night: this.night,
+      x: Math.round(zoneX(zone) - this.left),
+      backdropX: Math.round((zoneX(zone) - middle) * NEAR_PARALLAX + middle) - Math.round(this.left * NEAR_PARALLAX),
+      progress: active ? this.target.progress : 1,
+      active,
+      reducedMotion: this.options.reducedMotion,
+      swing: this.swing,
+      candles: this.candles,
+      glow: (x, y, radius, color, strength) => this.glow(x, y, radius, color, strength),
+    };
+  }
+
   private paintToys() {
     const { ctx, ground: g, swing } = this;
     const at = (zone: (typeof ZONE_IDS)[number], dx = 0) => Math.round(zoneX(zone) + dx - this.left);
@@ -889,47 +977,6 @@ export class WorldEngine {
       rect(ctx, x - 4 + sway, g - 24, 8, 8, swing.gong > 0.5 ? '#ffffff' : '#fff0a0');
       rect(ctx, x - 8, g - 37, 1, 6, '#d8c8a8');
       rect(ctx, x + 7, g - 37, 1, 6, '#d8c8a8');
-    }
-
-    if (this.inView(zoneX('tower'))) {
-      const x = at('tower');
-      const y = g - 180;
-      const tilt = Math.round(Math.sin(this.time * 0.7) * 3 + wobble(swing.dish, 26) * 3);
-      for (let i = -13; i <= 13; i++) {
-        const depth = Math.round((1 - (i / 13) ** 2) * 9);
-        const shift = Math.round((i * tilt) / 9);
-        rect(ctx, x + i, y + shift, 1, depth + 1, i < -2 ? '#f2f6fd' : '#c1cbe0');
-        rect(ctx, x + i, y + shift + depth, 1, 2, '#6e7a96');
-      }
-      rect(ctx, x - Math.round(tilt / 3), y - 8, 1, 10, '#9aa6ba');
-      rect(ctx, x - 1 - Math.round(tilt / 3), y - 10, 3, 3, swing.dish > 0.3 ? '#ffffff' : '#ff6a5a');
-    }
-
-    if (this.inView(zoneX('keep'))) {
-      const built = this.target.zone === 'keep' ? Math.min(1, 0.25 + this.target.progress * 1.5) : 1;
-      this.candles.forEach((candle, i) => {
-        const x = at('keep', (i - 5) * 13);
-        const jump = Math.round(Math.sin(candle.kick * Math.PI) * 9);
-        const breathe = Math.sin(this.time * 1.3 + i) * 2;
-        const body = Math.max(4, candle.body * built);
-        const bottom = Math.round(g - 40 - (candle.height + breathe) * built - jump);
-        const [dark, base, light] = candle.up ? ['#0d6b52', '#24c38f', '#9affdc'] : ['#7c1f36', '#e5475f', '#ffb0b4'];
-        rect(ctx, x, bottom - body - 6, 1, body + 12, light);
-        rect(ctx, x - 4, bottom - body, 9, body, dark);
-        rect(ctx, x - 3, bottom - body + 1, 7, body - 2, base);
-        rect(ctx, x - 3, bottom - body + 1, 2, body - 2, light);
-        if (this.night > 0.3) this.glow(x, bottom - body / 2, 13, base, 0.16 * this.night);
-      });
-    }
-
-    if (this.inView(zoneX('academy'))) {
-      const x = at('academy') + Math.round(wobble(swing.bell, 11) * 5);
-      const y = g - 90;
-      [3, 4, 5, 5, 6, 6, 7, 9].forEach((s, row) => {
-        rect(ctx, x - s, y + 3 + row * 2, s * 2, 2, '#d8a428');
-        rect(ctx, x - s, y + 3 + row * 2, s, 2, '#ffe07a');
-      });
-      rect(ctx, x - 1 - Math.round(wobble(swing.bell, 11) * 3), y + 19, 3, 3, '#7a4a0c');
     }
 
     if (this.inView(zoneX('forge'))) {
