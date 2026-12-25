@@ -145,6 +145,16 @@
     }
   }
 
+  /* On smaller laptops the panels sit closer to the edges, leaving the characters room between them. */
+  @media (min-width: 1024px) and (max-width: 1599px) {
+    .stage-panel {
+      @apply pl-4 pr-20;
+    }
+    .stage-panel-right {
+      @apply pl-20 pr-4;
+    }
+  }
+
   /* Text placed straight on the scenery keeps a hard pixel outline to stay readable. */
   .world-text {
     @apply text-white;

@@ -74,7 +74,7 @@ export class Slime {
   }
 
   /** Returns the impact speed when it lands hard enough to kick up dust. */
-  update(dt: number, ground: number, left: number, right: number, home: number, strolling: number, gravity = 1): number {
+  update(dt: number, ground: number, left: number, right: number, home: number, strolling: number, pace: number, gravity = 1): number {
     this.blink -= dt;
     if (this.blink < -0.12) this.blink = 1.5 + Math.random() * 3;
     this.squashVelocity += (-this.squash * 210 - this.squashVelocity * 11) * dt;
@@ -101,7 +101,7 @@ export class Slime {
       // Bounce along with the reader, each hop drifting towards its place in the parade.
       this.vx = Math.max(-STEP_SPEED, Math.min(STEP_SPEED, away / HOP_SECONDS));
       if (strolling) this.facing = Math.sign(strolling);
-      this.vy = -130 - Math.random() * 45;
+      this.vy = -115 - Math.min(50, pace * 0.2) - Math.random() * 25;
       this.squashVelocity = 6;
       return impact;
     }

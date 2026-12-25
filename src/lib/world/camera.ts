@@ -34,60 +34,49 @@ export function realmSize(viewportWidth: number, viewportHeight: number) {
 }
 
 /** How far across a wide screen a side panel reaches. Mirrors .stage-panel in index.css, plus a small gap. */
-export const panelEdge = (viewportWidth: number) => (Math.min(672, viewportWidth / 2) - 48 + 16) / viewportWidth;
+export const panelEdge = (viewportWidth: number) =>
+  (Math.min(672, viewportWidth / 2) - (viewportWidth < 1600 ? 80 : 48) + 16) / viewportWidth;
 
 /** The king stands this far to the right of the middle slime. */
-export const KING_GAP = 43;
-/** Realm pixels the group needs on either side of the middle slime. */
-const ROOM_LEFT = 42;
-const ROOM_RIGHT = KING_GAP + 18;
+export const KING_GAP = 37;
+/** Realm pixels from the middle slime to the middle of the whole group. */
+const GROUP_CENTRE = 7.5;
+/** Realm pixels the group needs to the right of the middle slime. */
+const ROOM_RIGHT = 58;
+
+/**
+ * The characters hold one place on screen and walk while the world passes. That is
+ * the gap between the left and right text panels, then the right edge once the
+ * content is centred. The stroll between the two is their only move across the screen.
+ */
+function partyAt(sections: StagedSection[], scrollY: number, viewportWidth: number, viewportHeight: number, still: boolean): number {
+  const { width } = realmSize(viewportWidth, viewportHeight);
+  const between = 0.5 - GROUP_CENTRE / width;
+  if (viewportWidth < WIDE_SCREEN) return between;
+  const edge = 1 - ROOM_RIGHT / width;
+  const centred = sections.find((section) => section.zone === 'forge');
+  if (!centred) return sections.some((section) => Math.abs(section.focus - 0.5) > 0.15 && section.zone !== 'camp') ? between : edge;
+  const t = Math.min(1, Math.max(0, (scrollY - centred.top) / viewportHeight + 1.5));
+  const walked = still ? Math.round(t) : t * t * (3 - 2 * t);
+  return between + (edge - between) * walked;
+}
 
 /** How far the camera travels either side of a landmark while its section is read, in realm pixels. */
 const DRIFT = 65;
 const DRIFT_NARROW = 80;
-/** Space kept clear around the campfire, which ends up a drift to the left of centre. */
-const FIRE_ROOM = 22;
-
-/** Where the slimes start and finish their walk across a section, clear of the text. */
-function walkAcross(zone: ZoneId, focus: number, viewportWidth: number, realmWidth: number): [number, number] {
-  const between = (from: number, to: number): [number, number] => {
-    const end = to - ROOM_RIGHT / realmWidth;
-    return [Math.min(end, from + ROOM_LEFT / realmWidth), end];
-  };
-  // On phones the campfire is in the middle, so the slimes sit to one side of it.
-  if (zone === 'camp') return realmWidth < 300 ? [0.8, 0.8] : between(0, 0.5 - (DRIFT + FIRE_ROOM) / realmWidth);
-  if (viewportWidth < WIDE_SCREEN || zone === 'frontier') return between(0, 1);
-  const edge = panelEdge(viewportWidth);
-  // The next stop after the arena is far to the left, so they do not go all the way.
-  if (zone === 'arena') return between(edge, 0.92);
-  if (focus > 0.6) return between(edge, 1);
-  if (focus < 0.4) return between(0, 1 - edge);
-  // A centred panel covers the middle, so they keep to the right of it.
-  const [, end] = between(0, 1);
-  return [end - 0.05, end];
-}
-
 /** Share of the screen height, either side of a boundary, spent walking to the next zone. */
 const HOLD = 0.55;
 /** Every stretch of scrolling moves the camera at least this far. */
 const MIN_STEP = 40;
-/**
- * The characters cross to their next starting point while one text panel leaves and
- * the next arrives. Shares of the screen height, measured from the boundary.
- */
-const CROSS_FROM = -0.6;
-const CROSS_TO = 0;
-/** With no panel coming they can take their time. */
-const CROSS_TO_OPEN = 0.3;
 
 interface Stop { eye: number; value: number }
-interface Path { worldX: Stop[]; left: Stop[]; party: Stop[] }
+interface Path { worldX: Stop[]; left: Stop[] }
 
-/** Everything the camera and characters pass through, from the top of the page to the bottom. */
+/** Everything the camera passes through, from the top of the page to the bottom. */
 function pathThrough(sections: StagedSection[], viewportWidth: number, viewportHeight: number): Path {
   const { width } = realmSize(viewportWidth, viewportHeight);
   const drift = viewportWidth < WIDE_SCREEN ? DRIFT_NARROW : DRIFT;
-  const path: Path = { worldX: [], left: [], party: [] };
+  const path: Path = { worldX: [], left: [] };
   const add = (stops: Stop[], eye: number, value: number) => {
     if (!stops.length || eye > stops[stops.length - 1].eye + 1) stops.push({ eye, value });
   };
@@ -112,11 +101,6 @@ function pathThrough(sections: StagedSection[], viewportWidth: number, viewportH
     };
     pass(i === 0 ? pageStart : i === first ? top + hold : top, (i - first) / count);
     pass(i === sections.length - 1 ? pageEnd : i === last ? bottom - hold : bottom, (i - first + 1) / count);
-
-    const [walkFrom, walkTo] = walkAcross(zone, focus, viewportWidth, width);
-    const arrival = zone === 'frontier' || zone === 'camp' ? CROSS_TO_OPEN : CROSS_TO;
-    if (i === first) add(path.party, i === 0 ? pageStart : top + viewportHeight * arrival, walkFrom);
-    if (i === last) add(path.party, i === sections.length - 1 ? pageEnd : bottom + viewportHeight * CROSS_FROM, walkTo);
   });
 
   // The world has edges. Keep inside them without two stops ending up in the same place.
@@ -153,15 +137,15 @@ function along(stops: Stop[], eye: number): number {
     + stops[i + 1].value * t * t * (3 - 2 * t) - slope(i + 1) * span * t * t * rest;
 }
 
-/** Maps a scroll position to a camera target. Pure, so it is easy to reason about. */
-export function cameraFor(sections: StagedSection[], scrollY: number, viewportWidth: number, viewportHeight: number): CameraTarget {
+/** Maps a scroll position to a camera target. Pure, so it is easy to reason about. When still, nobody strolls. */
+export function cameraFor(sections: StagedSection[], scrollY: number, viewportWidth: number, viewportHeight: number, still = false): CameraTarget {
   const eye = scrollY + viewportHeight / 2;
   const section = sections.find((s) => eye < s.top + s.height) ?? sections[sections.length - 1];
   const path = pathThrough(sections, viewportWidth, viewportHeight);
   return {
     worldX: along(path.worldX, eye),
     left: along(path.left, eye),
-    party: along(path.party, eye),
+    party: partyAt(sections, scrollY, viewportWidth, viewportHeight, still),
     zone: section.zone,
     focus: section.focus,
     progress: Math.min(1, Math.max(0, (eye - section.top) / section.height)),

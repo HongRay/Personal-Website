@@ -65,6 +65,7 @@ function paintBody(ctx: Ctx, mood: KingMood, frame: number, blinking: boolean) {
   const cx = KING_WIDTH / 2;
   const step = mood === 'walk' ? [0, 2, 0, -2][frame % 4] : 0;
   const bob = mood === 'walk' ? frame % 2 : mood === 'cheer' ? frame % 2 : frame % 8 > 5 ? 1 : 0;
+  const reach = step * 1.5;
   const foot = KING_HEIGHT - 2;
   const hip = foot - 12;
   const shoulder = hip - 13 + bob;
@@ -79,7 +80,7 @@ function paintBody(ctx: Ctx, mood: KingMood, frame: number, blinking: boolean) {
 
   for (const side of [-1, 1] as const) {
     const lift = side * step > 0 ? 1 : 0;
-    const x = cx + (side < 0 ? -7 : 1) + (side * step) / 2;
+    const x = cx + (side < 0 ? -7 : 1) + side * reach;
     rect(ctx, x, hip - 1, 6, 10 - lift, side < 0 ? PANTS.base : PANTS.dark);
     rect(ctx, x, hip - 1, 2, 10 - lift, side < 0 ? PANTS.light : PANTS.base);
     rect(ctx, x + 1, foot - 3 - lift, 4, 1, SKIN.dark);
@@ -199,7 +200,8 @@ export class King {
     const speed = Math.min(STEP_SPEED, 10 + Math.abs(gap) * 1.5);
     this.facing = stroll || Math.sign(gap) || this.facing;
     this.x += Math.sign(gap) * Math.min(Math.abs(gap), speed * dt);
-    this.stride += dt * Math.min(14, 7 + pace / 40);
+    // One frame for every few pixels of ground, so his feet keep up with it instead of sliding.
+    this.stride += dt * Math.max(4, Math.min(14, Math.max(pace, stroll ? 0 : speed) / 7));
   }
 
   draw(ctx: Ctx, cameraX: number, ground: number) {

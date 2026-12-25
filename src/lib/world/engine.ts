@@ -59,6 +59,10 @@ const LABEL_SCALE = 2;
 const ORB_PATH = [0.94, 0.5, 0.5, 0.5, 0.5, 0.5, 0.06, 0.12, 0.12];
 /** The site menu covers this many CSS pixels at the top. */
 const MENU_HEIGHT = 60;
+/** Scrolling back this far, in realm pixels, turns the parade round. Less is only a wobble. */
+const TURN_AFTER = 6;
+/** The king waits this long after a walk before he speaks. */
+const CATCH_BREATH = 0.6;
 /** The parade keeps marching this long after the last scroll. */
 const STROLL_SECONDS = 0.35;
 
@@ -111,7 +115,8 @@ export class WorldEngine {
   private grabbed: { slime: Slime; x: number; y: number; vx: number; vy: number; at: number } | null = null;
   private weather: { kind: 'snow' | 'rain'; until: number } | null = null;
   private moonUntil = 0;
-  private stroll = { direction: 0, until: 0 };
+  private stroll = { direction: 1, until: 0, reversed: 0 };
+  private walking = false;
   /** Camera position before the pointer sways it. */
   private track = 0;
   /** Where the parade has walked to in the world, and its smoothed speed in pixels a second. */
@@ -164,8 +169,12 @@ export class WorldEngine {
       this.speech = { text: '', until: 0, next: this.time + 1.4, line: 0 };
       this.wake(3);
     }
-    if (target.worldX !== this.target.worldX)
-      this.stroll = { direction: Math.sign(target.worldX - this.target.worldX), until: this.time + STROLL_SECONDS };
+    const step = target.worldX - this.target.worldX;
+    if (step) {
+      this.stroll.until = this.time + STROLL_SECONDS;
+      this.stroll.reversed = Math.sign(step) === this.stroll.direction ? 0 : this.stroll.reversed + Math.abs(step);
+      if (this.stroll.reversed > TURN_AFTER) Object.assign(this.stroll, { direction: Math.sign(step), reversed: 0 });
+    }
     this.target = target;
     if (jump || this.options.reducedMotion) {
       this.worldX = target.worldX;
@@ -359,7 +368,6 @@ export class WorldEngine {
 
   /** Where the king stands, as a screen fraction. */
   private throne() {
-    if (this.width < 300 && this.target.zone === 'camp') return 0.2;
     return this.party + KING_GAP / this.width;
   }
 
@@ -377,8 +385,20 @@ export class WorldEngine {
     this.speech.next = this.time + 7;
   }
 
+  /** On short, wide screens the introduction covers the space over the characters until the page moves. */
+  private introInTheWay() {
+    return this.target.zone === 'arena' && window.innerWidth >= WIDE_SCREEN && window.innerHeight < 800
+      && window.scrollY < window.innerHeight * 0.2;
+  }
+
   /** The king points out whatever is left to find nearby. */
   private updateSpeech() {
+    // Panels sweep past while he walks, so he saves his breath until they settle.
+    if (this.walking || this.introInTheWay()) {
+      this.speech.until = Math.min(this.speech.until, this.time);
+      this.speech.next = Math.max(this.speech.next, this.time + CATCH_BREATH);
+      return;
+    }
     if (this.time < this.speech.next) return;
     const lines = LINES[this.target.zone].filter((line) => !line.toy || !this.found.has(line.toy));
     if (!lines.length) {
@@ -671,9 +691,10 @@ export class WorldEngine {
     const right = this.left + this.width;
     const gravity = this.time < this.moonUntil ? 0.22 : 1;
     const gather = this.left + this.width * this.party;
+    this.walking = Math.abs(this.pace) > 3 || this.time < this.stroll.until;
     this.updateSpeech();
     // They always face the way the reader is heading.
-    const stroll = Math.abs(this.pace) > 3 || this.time < this.stroll.until ? this.stroll.direction : 0;
+    const stroll = this.walking ? this.stroll.direction : 0;
     // The parade is carried along by the scroll, legs and hops included, so it never falls behind.
     this.king.x += travelled;
     for (const slime of this.slimes) slime.x += travelled;
@@ -683,13 +704,13 @@ export class WorldEngine {
     if (this.options.reducedMotion) this.king.settle(throne);
     else this.king.update(dt, throne + (Math.abs(stray) < 30 ? 0 : stray), stroll, Math.abs(this.pace), this.left, right);
     // A bigger crowd stands closer together, and shifts over so everyone fits on screen.
-    const spacing = Math.min(26, (this.width * 0.9) / this.slimes.length);
+    const spacing = Math.min(22, (this.width * 0.9) / this.slimes.length);
     const span = Math.ceil((this.slimes.length - 1) / 2) * spacing + 14;
     const middle = Math.max(this.left + span, Math.min(right - span, gather));
     this.slimes.forEach((slime) => {
       const home = middle + (slime.place % 2 ? -1 : 1) * Math.ceil(slime.place / 2) * spacing;
       if (this.options.reducedMotion) slime.settle(home, this.ground);
-      const impact = slime.update(dt, this.ground, this.left, right, home, stroll, gravity);
+      const impact = slime.update(dt, this.ground, this.left, right, home, stroll, Math.abs(this.pace), gravity);
       if (impact > 380) {
         this.add('poof', { x: slime.x, y: this.ground });
         this.sound('slimeLand', slime.x, { rate: 1.15 - slime.scale * 0.17 });
@@ -765,9 +786,9 @@ export class WorldEngine {
     if (this.inView(zoneX('village')))
       for (const door of DOORS) spots.push({ x: zoneX('village') + door - this.left, top: this.ground - 24, bottom: this.ground });
     const leader = this.slimes[0];
-    if (!leader.held) spots.push({ x: leader.x - this.left, top: this.ground - 26 * leader.scale, bottom: this.ground, text: 'DRAG ME AROUND' });
+    if (!leader.held && !this.walking && !this.introInTheWay()) spots.push({ x: leader.x - this.left, top: this.ground - 26 * leader.scale, bottom: this.ground, text: 'DRAG AND THROW\nME AROUND' });
     // His speech bubble takes the same spot, so he shows one or the other.
-    if (this.time > this.speech.until) spots.push({ x: this.king.x - this.left, top: this.ground - 57, bottom: this.ground });
+    if (this.time > this.speech.until && !this.walking && !this.introInTheWay()) spots.push({ x: this.king.x - this.left, top: this.ground - 57, bottom: this.ground });
 
     const menu = MENU_HEIGHT / this.scale;
     const bounce = Math.round(Math.sin(this.time * 5) * 2);

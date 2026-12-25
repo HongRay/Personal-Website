@@ -65,10 +65,10 @@ const WorldProvider = ({ children }: { children: ReactNode }) => {
       element.style.setProperty('--progress', Math.min(1, Math.max(0, offset / travel)).toFixed(3));
       element.style.setProperty('--enter', Math.min(1, Math.max(0, 1 + offset / viewport)).toFixed(3));
     });
-    const target = cameraFor(sections, window.scrollY, window.innerWidth, viewport);
+    const target = cameraFor(sections, window.scrollY, window.innerWidth, viewport, reducedMotion);
     setZone(target.zone);
     engineRef.current?.setTarget(target, jump);
-  }, []);
+  }, [reducedMotion]);
 
   // The engine loads after the first paint so text never waits for the scenery.
   useEffect(() => {

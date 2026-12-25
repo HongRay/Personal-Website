@@ -3,7 +3,7 @@ import { EMAIL_LINK, GITHUB_LINK, LINKEDIN_LINK, RESUME_PATH } from '@/lib/confi
 import Stage from './world/Stage';
 
 const ContactSection = () => (
-  <Stage id="contact" zone="camp" className="min-h-[100svh]">
+  <Stage id="contact" zone="camp" focus={0.85} className="min-h-[100svh]">
     <div className="mx-auto flex max-w-3xl flex-col items-center px-5 pt-[24svh] text-center sm:pt-[16svh]">
       <h2 className="world-text font-display text-5xl font-bold sm:text-7xl">Pull up a log</h2>
       <p className="world-text mt-4 max-w-xl text-lg font-medium sm:text-xl">
