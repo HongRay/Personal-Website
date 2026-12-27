@@ -1,6 +1,7 @@
 import { Analytics } from '@vercel/analytics/react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import Navigation from './components/Navigation';
+import PageMeta from './components/PageMeta';
 import ScrollToTop from './components/ScrollToTop';
 import RealmHud from './components/world/RealmHud';
 import SkyProvider from './components/world/SkyProvider';
@@ -18,6 +19,7 @@ const App = () => (
   <SkyProvider>
     <Analytics />
     <BrowserRouter>
+      <PageMeta />
       <ScrollToTop />
       <WorldProvider>
         <a href="#content" className="skip-link">Skip to content</a>
