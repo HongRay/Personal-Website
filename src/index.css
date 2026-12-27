@@ -424,7 +424,7 @@
 
   /* Fixed width, so nothing beside it moves when the label changes. */
   .hud-sound {
-    @apply h-8 w-[7.25rem] whitespace-nowrap text-sm font-bold;
+    @apply h-8 w-10 whitespace-nowrap sm:w-[7.25rem] text-sm font-bold;
   }
 
   .hud-sound[aria-pressed='false'] {
@@ -434,6 +434,144 @@
 
   .hud-sound[aria-pressed='false']:hover {
     background: hsl(var(--foreground));
+  }
+
+  .music-player {
+    @apply items-center;
+  }
+
+  .music-player-inline {
+    @apply mr-1 hidden h-9 gap-2 border-2 border-border pl-1 pr-2 xl:flex;
+  }
+
+  .music-player-popover {
+    @apply grid gap-x-3 gap-y-2;
+    grid-template-columns: auto 1fr auto;
+  }
+
+  /* A gold key cut from the same block as the balloon's speaker. The hit area reaches past its edges. */
+  .music-key {
+    @apply relative grid h-7 w-7 shrink-0 place-items-center;
+    background: #fabc2d;
+    box-shadow: inset 0 0 0 2px #141a3a, inset 0 4px #ffe07a, inset 0 -5px #c47f12;
+  }
+
+  .music-key::after {
+    @apply absolute -inset-2;
+    content: '';
+  }
+
+  .music-key:hover {
+    background: #ffd05c;
+  }
+
+  .music-key:active {
+    box-shadow: inset 0 0 0 2px #141a3a, inset 0 5px #c47f12;
+  }
+
+  .music-player-popover .music-key {
+    @apply h-10 w-10;
+  }
+
+  .music-song {
+    @apply relative h-8 w-28;
+  }
+
+  .music-player-popover .music-song {
+    @apply h-11 w-full;
+  }
+
+  .music-track {
+    @apply absolute inset-x-0 h-2 border-2 border-border bg-muted;
+    bottom: 5px;
+  }
+
+  .music-player-popover .music-track {
+    bottom: 11px;
+  }
+
+  .music-track::after {
+    @apply absolute inset-y-0 left-0 bg-highlight;
+    content: '';
+    width: calc(var(--played) * 100%);
+  }
+
+  /* Its feet stand on the track, and it travels the same distance as the slider's own thumb. */
+  .music-slime {
+    @apply absolute;
+    bottom: 11px;
+    left: calc(var(--played) * (100% - 20px));
+  }
+
+  .music-player-popover .music-slime {
+    bottom: 17px;
+  }
+
+  .music-time {
+    @apply hidden text-sm tabular-nums;
+  }
+
+  .music-player-popover .music-time {
+    @apply block;
+  }
+
+  .music-volume {
+    @apply flex items-center gap-2;
+  }
+
+  .music-player-popover .music-volume {
+    @apply col-span-3 pl-2;
+  }
+
+  .music-stairs {
+    @apply relative flex h-5 w-[3.25rem] items-end gap-[3px];
+  }
+
+  .music-player-popover .music-stairs {
+    @apply h-8 w-full;
+  }
+
+  .music-stairs > span {
+    @apply flex-1 border-2 border-border bg-muted;
+  }
+
+  .music-stairs > span[data-on='true'] {
+    @apply border-highlight bg-highlight;
+  }
+
+  /* The real sliders lie over the art unseen, so dragging, touch and the keyboard all work as usual. */
+  .music-song > input, .music-stairs > input {
+    @apply absolute inset-0 m-0 h-full w-full cursor-pointer appearance-none opacity-0;
+    touch-action: none;
+  }
+
+  .music-stairs > input {
+    @apply -inset-y-1.5 h-[calc(100%+0.75rem)];
+  }
+
+  .music-song > input:disabled {
+    @apply cursor-not-allowed;
+  }
+
+  .music-song > input::-webkit-slider-thumb {
+    @apply h-8 w-5 appearance-none;
+  }
+
+  .music-song > input::-moz-range-thumb {
+    @apply h-8 w-5 border-0;
+  }
+
+  .music-stairs > input::-webkit-slider-thumb {
+    @apply h-8 w-0.5 appearance-none;
+  }
+
+  .music-stairs > input::-moz-range-thumb {
+    @apply h-8 w-0.5 border-0;
+  }
+
+  .music-song:has(:focus-visible), .music-stairs:has(:focus-visible) {
+    outline: 3px solid hsl(var(--ring));
+    outline-offset: 1px;
   }
 
   .skip-link {
@@ -519,6 +657,15 @@
   animation: marker 1.25s steps(4) infinite;
 }
 
+@keyframes hop {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.animate-hop {
+  animation: hop 0.8s steps(2) infinite;
+}
+
 @keyframes wave-hand {
   0%, 60%, 100% { transform: rotate(0deg); }
   10%, 30%, 50% { transform: rotate(18deg); }
@@ -569,7 +716,7 @@
     opacity: 1;
   }
 
-  .animate-float, .animate-pop, .animate-wave, .animate-marker {
+  .animate-float, .animate-pop, .animate-wave, .animate-marker, .animate-hop {
     animation: none;
   }
 

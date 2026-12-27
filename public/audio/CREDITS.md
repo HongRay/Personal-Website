@@ -2,8 +2,8 @@
 
 ## Music
 
-`bellberry-square.mp3` is "Bellberry Square", an AI-generated chiptune track supplied by Hong Ray. The site credits
-Claude and ChatGPT for the help they gave in making everything on it.
+`bellberry-square.mp3` is "Bellberry Square", a chiptune track Hong Ray generated with ChatGPT. Claude set it up as the
+site's looping background music and balanced it with the sound effects.
 
 ## Sound effects
 

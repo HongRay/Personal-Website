@@ -54,7 +54,10 @@ const LOOPS = {
 } as const;
 
 /** Background music. It sits under the effects, and starts over once its closing fade has gone quiet. */
-const MUSIC = { file: 'bellberry-square', volume: 0.32, end: 118.2, fadeIn: 1.5 };
+const MUSIC = { file: 'bellberry-square', loudest: 0.64, end: 118.2, fadeIn: 1.5 };
+export const MUSIC_SECONDS = MUSIC.end;
+const VOLUME_KEY = 'realm-music-volume';
+const DEFAULT_VOLUME = 0.7;
 
 export type SoundName = keyof typeof SOUNDS;
 export type LoopName = keyof typeof LOOPS;
@@ -80,6 +83,10 @@ let context: AudioContext | null = null;
 let input: AudioNode | null = null;
 let enabled = false;
 let music: { player: HTMLAudioElement; gain: GainNode } | null = null;
+/** What the visitor asked for. The player itself also stops when sound is off or the tab is hidden. */
+let musicPaused = false;
+let musicVolume = savedVolume();
+const musicListeners = new Set<() => void>();
 const buffers = new Map<string, AudioBuffer>();
 const loading = new Set<string>();
 const turns = new Map<SoundName, number>();
@@ -92,7 +99,7 @@ export function setSound(on: boolean) {
   if (on) {
     context ??= createContext();
     music ??= createMusic(context);
-    fadeMusic(MUSIC.volume, MUSIC.fadeIn);
+    if (!musicPaused) fadeMusic(musicGain(), MUSIC.fadeIn);
     wakeContext();
     void loadAll();
     startBed();
@@ -147,12 +154,68 @@ function createContext() {
   return made;
 }
 
+function savedVolume() {
+  try {
+    const saved = localStorage.getItem(VOLUME_KEY);
+    const volume = saved === null ? NaN : Number(saved);
+    return volume >= 0 && volume <= 1 ? volume : DEFAULT_VOLUME;
+  } catch {
+    return DEFAULT_VOLUME;
+  }
+}
+
+export const getMusic = () => ({ paused: musicPaused, volume: musicVolume, seconds: music?.player.currentTime ?? 0 });
+
+/** Pauses the music alone. Effects carry on. */
+export function setMusicPaused(paused: boolean) {
+  musicPaused = paused;
+  tellListeners();
+  if (!enabled) return;
+  fadeMusic(paused ? 0 : musicGain(), paused ? 0.05 : 0.3);
+  if (paused) setTimeout(wakeContext, 120);
+  else wakeContext();
+}
+
+/** Takes the slider position, 0 to 1. */
+export function setMusicVolume(volume: number) {
+  musicVolume = volume;
+  tellListeners();
+  if (enabled && !musicPaused) fadeMusic(musicGain(), 0.05);
+  try {
+    localStorage.setItem(VOLUME_KEY, String(volume));
+  } catch {
+    // The setting just lasts for this visit.
+  }
+}
+
+export function seekMusic(seconds: number) {
+  if (!music) return;
+  music.player.currentTime = seconds;
+  tellListeners();
+}
+
+/** Calls back on every change, and a few times a second while the music plays. Returns a function that stops it. */
+export function watchMusic(listener: () => void) {
+  musicListeners.add(listener);
+  return () => { musicListeners.delete(listener); };
+}
+
+function tellListeners() {
+  for (const listener of musicListeners) listener();
+}
+
+/** Ears judge loudness on a curve, so the slider follows one too. */
+function musicGain() {
+  return MUSIC.loudest * musicVolume ** 2;
+}
+
 /** Streams the music, since a whole song held in memory is far larger than its file. */
 function createMusic(made: AudioContext) {
   const player = new Audio(`${import.meta.env.BASE_URL}audio/${MUSIC.file}.mp3`);
   player.loop = true;
   player.addEventListener('timeupdate', () => {
     if (player.currentTime >= MUSIC.end) player.currentTime = 0;
+    tellListeners();
   });
   const gain = made.createGain();
   gain.gain.value = 0;
@@ -174,7 +237,7 @@ function wakeContext() {
   const awake = enabled && !document.hidden;
   const change = awake ? context?.resume() : context?.suspend();
   change?.catch(() => {});
-  if (awake) music?.player.play().catch(() => {});
+  if (awake && !musicPaused) music?.player.play().catch(() => {});
   else music?.player.pause();
 }
 

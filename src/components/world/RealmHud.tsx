@@ -1,6 +1,7 @@
 import { Volume2, VolumeX } from 'lucide-react';
 import { TOYS } from '@/lib/world/toys';
 import { ZONE_IDS, ZONE_LABELS } from '@/lib/world/zones';
+import MusicPlayer from './MusicPlayer';
 import QuestLog from './QuestLog';
 import { useTravel } from './use-travel';
 import { useWorld } from './world-context';
@@ -39,10 +40,11 @@ const RealmHud = () => {
       <p aria-live="polite" className="hidden w-44 truncate text-right text-sm text-muted-foreground lg:block">
         {latestToy && (found.size === TOYS.length ? 'Every secret found. Well played.' : latestToy.name)}
       </p>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-1 sm:gap-2">
+        <MusicPlayer />
         <button type="button" onClick={toggleSound} className="hud-button hud-sound" aria-pressed={soundOn} aria-label="Sound">
           {soundOn ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
-          <span>{soundOn ? 'Sound on' : 'Sound off'}</span>
+          <span className="hidden sm:inline">{soundOn ? 'Sound on' : 'Sound off'}</span>
         </button>
         <QuestLog />
       </div>

@@ -1,9 +1,5 @@
+import Pixels from './Pixels';
 import { useWorld } from './world-context';
-
-const COLORS: Record<string, string> = {
-  k: '#141a3a', r: '#c9281f', R: '#8e1a24', l: '#ee5a3c', c: '#fff0d0', C: '#d9b98c', w: '#ffffff',
-  y: '#fabc2d', Y: '#c47f12', h: '#ffe07a', o: '#f2561d', b: '#8a5932',
-};
 
 const WIDTH = 44;
 const RADIUS = 21;
@@ -79,15 +75,6 @@ const SPARKLES = [
   { art: SMALL_SPARKLE, x: 100, y: -8, size: 17, delay: 0.3 },
   { art: SMALL_SPARKLE, x: -6, y: 98, size: 19, delay: 1.7 },
 ];
-
-/** Neighbouring pixels of one colour share a rectangle, which keeps the page light. */
-const Pixels = ({ art, className }: { art: string[]; className?: string }) => (
-  <svg viewBox={`0 0 ${art[0].length} ${art.length}`} shapeRendering="crispEdges" aria-hidden="true" className={className}>
-    {art.flatMap((row, y) => [...row.matchAll(/([^.])\1*/g)].map(({ 0: run, index }) => (
-      <rect key={`${index}-${y}`} x={index} y={y} width={run.length} height={1} fill={COLORS[run[0]]} />
-    )))}
-  </svg>
-);
 
 /** Browsers keep a page silent until the visitor asks, so a balloon carries the sound button in early on. */
 const SoundInvite = ({ className = '' }: { className?: string }) => {
