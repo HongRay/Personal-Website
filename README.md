@@ -2,6 +2,10 @@
 An interactive pixel-art portfolio built with React, TypeScript, Tailwind CSS and Vite, and deployed on Vercel. Scrolling
 walks a camera through a small realm drawn on a canvas behind the page, and most of what you see there can be poked.
 
+# Credits
+Everything on the site was made with the help of Claude and ChatGPT. Sound sources are listed in
+`public/audio/CREDITS.md`.
+
 # Installation
 Before running the project, all you need to install is the following: <br>
 - [Node](https://nodejs.org/en/download)<br>
@@ -22,7 +26,7 @@ To view the website, observe the url the website is running on. (typically it sh
 | `src/lib/world/camera.ts` | Turns the scroll position into a camera position and a spot for the characters |
 | `src/lib/world/landmarks.ts`, `scenery.ts` | Paint the buildings, trees and mountains |
 | `src/lib/world/scenes/` | The drone station, trading district and schoolhouse, each with its own still and moving art |
-| `src/lib/world/sound.ts` | Plays the sounds in `public/audio` once a visitor switches sound on |
+| `src/lib/world/sound.ts` | Plays the sounds and background music in `public/audio` once a visitor switches sound on |
 | `src/lib/world/toys.ts` | Everything that can be poked, listed under "Secrets" |
 | `src/lib/world/spells.ts` | The effects visitors can set off from the icons |
 | `src/lib/world/engine.ts` | Runs the scene, input and reactions |

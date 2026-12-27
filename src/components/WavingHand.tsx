@@ -14,7 +14,7 @@ const HAND = [
 const COLORS: Record<string, string> = { 1: '#ffd9ab', 2: '#f5be85', 3: '#d6955c' };
 
 const WavingHand = ({ className }: { className?: string }) => (
-  <svg viewBox="-1 -1 13 13" shapeRendering="crispEdges" aria-hidden="true" className={className}>
+  <svg viewBox="-1 -1 13 13" shapeRendering="crispEdges" overflow="visible" aria-hidden="true" className={className}>
     <g className="animate-wave">
       {[1.0, 0].map((outline) => HAND.flatMap((row, y) => [...row].map((key, x) => key !== '.' && (
         <rect

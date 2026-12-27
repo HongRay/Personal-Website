@@ -22,6 +22,9 @@ const ContactSection = () => (
         </a>
       </div>
     </div>
+    <p className="world-label absolute inset-x-0 bottom-20 px-5 text-center text-sm font-medium leading-tight sm:bottom-16 sm:text-base">
+      Everything on this page was made with the help of Claude and ChatGPT.
+    </p>
   </Stage>
 );
 

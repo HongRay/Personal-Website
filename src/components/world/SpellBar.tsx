@@ -8,7 +8,7 @@ const SpellBar = ({ className }: { className?: string }) => {
   const { cast } = useWorld();
 
   return (
-    <ul className={cn('grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-4', className)}>
+    <ul aria-label="Effects to set off" className={cn('grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-4', className)}>
       {SPELLS.map((spell, i) => (
         <li key={spell.id}>
           <button type="button" onClick={() => cast(spell.id)} className="spell-button">

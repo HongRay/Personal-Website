@@ -53,6 +53,9 @@ const LOOPS = {
   snow: { file: 'snow-loop', volume: 0.35, period: 8 },
 } as const;
 
+/** Background music. It sits under the effects, and starts over once its closing fade has gone quiet. */
+const MUSIC = { file: 'bellberry-square', volume: 0.32, end: 118.2, fadeIn: 1.5 };
+
 export type SoundName = keyof typeof SOUNDS;
 export type LoopName = keyof typeof LOOPS;
 
@@ -76,6 +79,7 @@ const LOOP_FADE_OUT = 2;
 let context: AudioContext | null = null;
 let input: AudioNode | null = null;
 let enabled = false;
+let music: { player: HTMLAudioElement; gain: GainNode } | null = null;
 const buffers = new Map<string, AudioBuffer>();
 const loading = new Set<string>();
 const turns = new Map<SoundName, number>();
@@ -87,12 +91,15 @@ export function setSound(on: boolean) {
   enabled = on;
   if (on) {
     context ??= createContext();
+    music ??= createMusic(context);
+    fadeMusic(MUSIC.volume, MUSIC.fadeIn);
     wakeContext();
     void loadAll();
     startBed();
   } else if (context) {
     for (const voice of voices) release(voice, 0.05);
     if (bed) bed.voice = null;
+    fadeMusic(0, 0.05);
     setTimeout(wakeContext, 120);
   }
 }
@@ -140,10 +147,35 @@ function createContext() {
   return made;
 }
 
-/** The context only runs while sound is on and the tab can be seen. */
+/** Streams the music, since a whole song held in memory is far larger than its file. */
+function createMusic(made: AudioContext) {
+  const player = new Audio(`${import.meta.env.BASE_URL}audio/${MUSIC.file}.mp3`);
+  player.loop = true;
+  player.addEventListener('timeupdate', () => {
+    if (player.currentTime >= MUSIC.end) player.currentTime = 0;
+  });
+  const gain = made.createGain();
+  gain.gain.value = 0;
+  made.createMediaElementSource(player).connect(gain).connect(input!);
+  return { player, gain };
+}
+
+function fadeMusic(volume: number, seconds: number) {
+  if (!music || !context) return;
+  const level = music.gain.gain;
+  const current = level.value;
+  level.cancelScheduledValues(context.currentTime);
+  level.setValueAtTime(current, context.currentTime);
+  level.linearRampToValueAtTime(volume, context.currentTime + seconds);
+}
+
+/** The context and the music only run while sound is on and the tab can be seen. */
 function wakeContext() {
-  const change = enabled && !document.hidden ? context?.resume() : context?.suspend();
+  const awake = enabled && !document.hidden;
+  const change = awake ? context?.resume() : context?.suspend();
   change?.catch(() => {});
+  if (awake) music?.player.play().catch(() => {});
+  else music?.player.pause();
 }
 
 async function loadAll() {

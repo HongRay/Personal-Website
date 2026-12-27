@@ -385,9 +385,9 @@ export class WorldEngine {
     this.speech.next = this.time + 7;
   }
 
-  /** On short, wide screens the introduction covers the space over the characters until the page moves. */
+  /** On phones and short screens the introduction covers the space over the characters until the page moves. */
   private introInTheWay() {
-    return this.target.zone === 'arena' && window.innerWidth >= WIDE_SCREEN && window.innerHeight < 800
+    return this.target.zone === 'arena' && (window.innerWidth < WIDE_SCREEN || window.innerHeight < 800)
       && window.scrollY < window.innerHeight * 0.2;
   }
 

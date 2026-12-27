@@ -4,12 +4,13 @@ import Belief from './Belief';
 import HugRobot from './HugRobot';
 import PhotoFrame from './PhotoFrame';
 import WavingHand from './WavingHand';
+import SoundInvite from './world/SoundInvite';
 import SpellBar from './world/SpellBar';
 import Stage from './world/Stage';
 
 const HeroSection = () => (
   <Stage id="top" zone="arena" focus={0.7} className="min-h-[120svh] pb-[75svh] lg:pb-[30svh]">
-    <div className="grid gap-8 px-4 pt-20 sm:px-6 lg:grid-cols-2 lg:px-12 lg:pt-[max(5rem,10svh)]">
+    <div className="hero-grid grid gap-6 px-4 pt-20 sm:px-6 lg:gap-x-8 lg:gap-y-0 lg:px-12 lg:pt-[max(5rem,10svh)]">
       <div className="phone-plate mx-auto w-full max-w-xl lg:mx-0">
         <h1 className="world-text font-display text-5xl font-bold leading-[0.95] sm:text-7xl">
           Hi, I am <WavingHand className="inline-block h-[0.95em] w-[0.95em] align-[-0.1em]" />
@@ -19,10 +20,10 @@ const HeroSection = () => (
         <p className="world-text mt-3 text-lg font-medium">
           Application engineer by day, head developer of DT Terminal, and king of a few slimes.
         </p>
-        <div className="mt-3 lg:py-2">
-          <p className="world-text font-bold">Press these icons to set off effects:</p>
-          <SpellBar className="mt-3" />
-        </div>
+      </div>
+      <SoundInvite className="lg:col-start-2 lg:row-span-2 lg:row-start-1" />
+      <div className="phone-plate mx-auto w-full max-w-xl lg:mx-0 lg:mt-5">
+        <SpellBar className="lg:grid-cols-3 xl:grid-cols-4" />
         <div className="mt-5 max-w-sm">
           <p className="world-text flex items-center gap-2 font-display text-2xl">
             Scroll to explore <ChevronDown className="h-6 w-6 animate-marker" strokeWidth={3} aria-hidden="true" />
@@ -32,13 +33,13 @@ const HeroSection = () => (
           </p>
         </div>
       </div>
-      <div className="mx-auto max-w-xl lg:mr-36 lg:mt-0">
-        <div className="flex items-start justify-center gap-4 lg:gap-6">
-          <PhotoFrame photo={photos.portrait} angle={-4} className="w-1/3 lg:w-36" />
-          <PhotoFrame photo={photos.team} angle={3} className="mt-3 w-1/3 lg:w-32" />
-          <PhotoFrame photo={photos.setup} angle={-2} className="w-1/3 lg:w-32" />
+      <div className="mx-auto max-w-xl lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:mx-0 lg:mr-16 xl:mr-28">
+        <div className="flex items-start justify-center gap-4">
+          <PhotoFrame photo={photos.portrait} angle={-4} className="w-1/3 xl:w-32" />
+          <PhotoFrame photo={photos.team} angle={3} className="mt-3 w-1/3 xl:w-28" />
+          <PhotoFrame photo={photos.setup} angle={-2} className="w-1/3 xl:w-28" />
         </div>
-        <div className="text-plate mt-6 flex items-start gap-4 p-4 lg:ml-auto lg:mt-4 lg:w-[26rem] lg:px-3 lg:py-2">
+        <div className="text-plate mt-6 flex items-start gap-4 p-4 lg:mt-4 lg:px-3 lg:py-2">
           <HugRobot className="w-20 shrink-0 lg:w-16 animate-float" />
           <div>
             <blockquote>

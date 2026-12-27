@@ -41,25 +41,10 @@ export const panelEdge = (viewportWidth: number) =>
 export const KING_GAP = 37;
 /** Realm pixels from the middle slime to the middle of the whole group. */
 const GROUP_CENTRE = 7.5;
-/** Realm pixels the group needs to the right of the middle slime. */
-const ROOM_RIGHT = 58;
 
-/**
- * The characters hold one place on screen and walk while the world passes. That is
- * the gap between the left and right text panels, then the right edge once the
- * content is centred. The stroll between the two is their only move across the screen.
- */
-function partyAt(sections: StagedSection[], scrollY: number, viewportWidth: number, viewportHeight: number, still: boolean): number {
-  const { width } = realmSize(viewportWidth, viewportHeight);
-  const between = 0.5 - GROUP_CENTRE / width;
-  if (viewportWidth < WIDE_SCREEN) return between;
-  const edge = 1 - ROOM_RIGHT / width;
-  const centred = sections.find((section) => section.zone === 'forge');
-  if (!centred) return sections.some((section) => Math.abs(section.focus - 0.5) > 0.15 && section.zone !== 'camp') ? between : edge;
-  const t = Math.min(1, Math.max(0, (scrollY - centred.top) / viewportHeight + 1.5));
-  const walked = still ? Math.round(t) : t * t * (3 - 2 * t);
-  return between + (edge - between) * walked;
-}
+/** The characters walk in place in the middle of the screen, from the first section to the last, while the world passes. */
+const partyAt = (viewportWidth: number, viewportHeight: number) =>
+  0.5 - GROUP_CENTRE / realmSize(viewportWidth, viewportHeight).width;
 
 /** How far the camera travels either side of a landmark while its section is read, in realm pixels. */
 const DRIFT = 65;
@@ -137,15 +122,15 @@ function along(stops: Stop[], eye: number): number {
     + stops[i + 1].value * t * t * (3 - 2 * t) - slope(i + 1) * span * t * t * rest;
 }
 
-/** Maps a scroll position to a camera target. Pure, so it is easy to reason about. When still, nobody strolls. */
-export function cameraFor(sections: StagedSection[], scrollY: number, viewportWidth: number, viewportHeight: number, still = false): CameraTarget {
+/** Maps a scroll position to a camera target. Pure, so it is easy to reason about. */
+export function cameraFor(sections: StagedSection[], scrollY: number, viewportWidth: number, viewportHeight: number): CameraTarget {
   const eye = scrollY + viewportHeight / 2;
   const section = sections.find((s) => eye < s.top + s.height) ?? sections[sections.length - 1];
   const path = pathThrough(sections, viewportWidth, viewportHeight);
   return {
     worldX: along(path.worldX, eye),
     left: along(path.left, eye),
-    party: partyAt(sections, scrollY, viewportWidth, viewportHeight, still),
+    party: partyAt(viewportWidth, viewportHeight),
     zone: section.zone,
     focus: section.focus,
     progress: Math.min(1, Math.max(0, (eye - section.top) / section.height)),

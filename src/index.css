@@ -336,6 +336,50 @@
     background: #3152b4;
   }
 
+  /* The introduction and the photos share the screen, with the balloon in the gap between them. */
+  @media (min-width: 1024px) {
+    .hero-grid {
+      grid-template-columns: minmax(0, 1fr) 12rem minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+    }
+  }
+
+  .sound-invite {
+    @apply mx-auto flex w-full max-w-sm items-center gap-5 self-start lg:w-full lg:flex-col lg:gap-0 lg:text-center;
+  }
+
+  .sound-balloon {
+    @apply block w-24 shrink-0 lg:w-[clamp(6.5rem,19svh,10.5rem)];
+  }
+
+  .sound-cargo {
+    @apply relative mx-auto block;
+    width: 54.5%;
+  }
+
+  .sparkle {
+    @apply pointer-events-none absolute;
+    translate: -50% -50%;
+    filter: drop-shadow(0 0 1px #8a4b08) drop-shadow(0 0 5px #ffd34d);
+    animation: twinkle 2.2s steps(8) infinite;
+  }
+
+  .sound-box {
+    @apply block w-full;
+    animation: gold-glow 1.6s steps(6) infinite alternate;
+  }
+
+  .sound-invite:hover .sound-box {
+    filter: brightness(1.12) drop-shadow(0 0 16px #ffd34d);
+    animation: none;
+  }
+
+  /* Tall enough for the longer message, so nothing below it moves when the sound comes on. */
+  .sound-words {
+    @apply flex-1 text-lg font-bold leading-tight lg:mt-4 lg:min-h-[4rem] lg:flex-none lg:text-base lg:leading-tight;
+    color: #ffd34d;
+  }
+
   .tag {
     @apply border-2 border-border px-2 py-1 text-xs font-medium;
   }
@@ -486,6 +530,16 @@
   transform-origin: 60% 90%;
 }
 
+@keyframes gold-glow {
+  from { filter: drop-shadow(0 0 5px #fabc2d) drop-shadow(0 0 10px #fabc2d); }
+  to { filter: drop-shadow(0 0 8px #ffe07a) drop-shadow(0 0 18px #ffd34d) drop-shadow(0 0 36px #fabc2d); }
+}
+
+@keyframes twinkle {
+  0%, 100% { transform: scale(0.25); opacity: 0; }
+  35%, 65% { transform: scale(1); opacity: 1; }
+}
+
 @keyframes pop {
   0% { transform: scale(1); }
   25% { transform: scale(1.35); }
@@ -517,6 +571,16 @@
 
   .animate-float, .animate-pop, .animate-wave, .animate-marker {
     animation: none;
+  }
+
+  .sparkle {
+    animation: none;
+  }
+
+  /* Still golden, without the pulse. */
+  .sound-box {
+    animation: none;
+    filter: drop-shadow(0 0 12px #fabc2d);
   }
 
   .role-card, .role-card:hover {

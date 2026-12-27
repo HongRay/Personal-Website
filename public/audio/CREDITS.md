@@ -1,6 +1,13 @@
 # Sound credits
 
-Every recording used here is CC0 or public domain, checked on each asset's own page on 25 December 2026.
+## Music
+
+`bellberry-square.mp3` is "Bellberry Square", an AI-generated chiptune track supplied by Hong Ray. The site credits
+Claude and ChatGPT for the help they gave in making everything on it.
+
+## Sound effects
+
+Every sound effect recording used here is CC0 or public domain, checked on each asset's own page on 25 December 2026.
 No credit is required, but the people who shared them deserve it. All files were trimmed, layered, levelled and
 converted to mp3 for this site. "Generated" means made from scratch in code (tones, filtered noise and envelopes);
 those parts have no outside author and are CC0 as well.
