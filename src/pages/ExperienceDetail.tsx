@@ -12,7 +12,7 @@ const ExperienceDetail = () => {
   const { id } = useParams<{ id: string }>();
   const experience = experiencesDetails.find((exp) => exp.id === id);
   const back = state?.fromIndex
-    ? { to: '/#experience', label: 'Back to home' }
+    ? { to: '/#experience-cards', label: 'Back to home' }
     : { to: '/experience', label: 'Back to experience' };
 
   if (!experience) {

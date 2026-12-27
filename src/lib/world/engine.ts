@@ -214,7 +214,7 @@ export class WorldEngine {
     const vh = window.innerHeight;
     const { scale, width, height } = realmSize(vw, vh);
     // Mobile browsers resize as their toolbar slides away; ignore those small steps.
-    if (width === this.width && height <= this.height && this.height - height < 60) return;
+    if (scale === this.scale && width === this.width && height <= this.height && this.height - height < 60) return;
     Object.assign(this, { scale, width, height });
     this.canvas.width = width;
     this.canvas.height = height;

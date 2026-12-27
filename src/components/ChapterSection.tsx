@@ -11,7 +11,7 @@ import Stage from './world/Stage';
 const ChapterSection = ({ chapter }: { chapter: Chapter }) => {
   const onLeft = chapter.side === 'left';
   return (
-    <Stage id={chapter.zone} zone={chapter.zone} focus={onLeft ? 0.74 : 0.26} className="lg:min-h-[170svh]">
+    <Stage id={chapter.zone} zone={chapter.zone} focus={onLeft ? 0.74 : 0.26} gapBefore={1.9} className="lg:min-h-[170svh]">
       <div className={`stage-panel stage-panel-pinned ${onLeft ? 'stage-panel-left' : 'stage-panel-right'}`}>
         <article data-theme={chapter.zone} className="pixel-panel chapter-panel rise">
           <ChapterStrip zone={chapter.zone} />

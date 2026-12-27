@@ -53,7 +53,7 @@
 
   export const goodSchoolStats: Stat[] = [
     { icon: 'branch', value: '5', label: 'branches in Singapore' },
-    { icon: 'clock', value: 'Almost 75%', label: 'less admin work' },
+    { icon: 'clock', value: 'Almost 50%', label: 'less admin work' },
   ];
 
   export interface Experience {
@@ -102,7 +102,7 @@
     },
     {
       id: '6',
-      title: 'Head Developer',
+      title: 'Founding Engineer',
       company: 'DT Terminal',
       duration: 'July 2026 - Present',
       description: DTTerminalDescription,
@@ -172,7 +172,7 @@
     },
     {
       id: '6',
-      title: 'Head Developer',
+      title: 'Founding Engineer',
       company: 'DT Terminal',
       duration: 'July 2026 - Present',
       description: DTTerminalDescription,
@@ -205,7 +205,7 @@
         'Added PayNow payments, as the centre requested, and automated emails.',
         'Brought student, parent and salary management into one place.',
         'Gave parents and teachers their own accounts, so they can view their students’ classes.',
-        'Cut admin work by almost 75%, and gave parents more professional invoices and emails.'
+        'Cut admin work by almost 50%, and gave parents more professional invoices and emails.'
       ]
     },
     {

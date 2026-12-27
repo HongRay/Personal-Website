@@ -47,13 +47,17 @@ const WorldProvider = ({ children }: { children: ReactNode }) => {
     if (!elements.length) return;
     const viewport = window.innerHeight;
     const wide = window.innerWidth >= WIDE_SCREEN;
-    const sections = elements.map((element): StagedSection => {
+    const sections = elements.map((element, i): StagedSection => {
+      const { gapBefore, gapAfter } = element.dataset;
       const box = element.getBoundingClientRect();
       return {
         zone: element.dataset.zone as ZoneId,
         focus: wide ? Number(element.dataset.focus ?? 0.5) : 0.5,
         top: box.top + window.scrollY,
         height: box.height,
+        // A page's first section opens on its card, so it has no gap before it.
+        gapBefore: wide || i === 0 ? 0 : Number(gapBefore ?? 0),
+        gapAfter: !wide && gapAfter === 'true',
       };
     });
     // Sections read these variables to drive their own scroll effects in CSS.

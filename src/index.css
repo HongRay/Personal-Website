@@ -145,6 +145,32 @@
     }
   }
 
+  /* On phones a card covers the scenery, so each stop starts with room to play before its card arrives.
+     A page's own first section skips this. */
+  @media (max-width: 1023px) {
+    .stage ~ .stage[data-gap-before] {
+      padding-top: calc(var(--gap) * 100svh);
+      /* Jumps land in the middle of the open stretch. */
+      scroll-margin-top: calc((0.9 - var(--gap)) * 50svh);
+    }
+
+    .stage ~ .stage[data-gap-before] > :last-child {
+      padding-top: 0;
+    }
+
+    /* The last cards also need room after them, because the words that follow stay on screen. */
+    .stage ~ .stage#experience {
+      padding-bottom: 190svh;
+    }
+  }
+
+  /* While the secrets list is open, sections as wide as the screen leave its column free. */
+  @media (min-width: 1024px) and (max-width: 1599px) {
+    [data-secrets] .stage:not(#top):not(:has(.stage-panel)) {
+      padding-right: 12.5rem;
+    }
+  }
+
   /* On smaller laptops the panels sit closer to the edges, leaving the characters room between them. */
   @media (min-width: 1024px) and (max-width: 1599px) {
     .stage-panel {
@@ -368,7 +394,7 @@
   }
 
   .sound-invite {
-    @apply mx-auto flex w-full max-w-sm items-center gap-5 self-start lg:w-full lg:flex-col lg:gap-0 lg:text-center;
+    @apply mx-auto flex w-full max-w-sm items-center justify-center gap-2 self-start text-left lg:w-full lg:-translate-x-7 lg:flex-col lg:justify-start lg:gap-0 lg:text-center;
   }
 
   .sound-balloon {
@@ -399,7 +425,7 @@
 
   /* Tall enough for the longer message, so nothing below it moves when the sound comes on. */
   .sound-words {
-    @apply flex-1 text-lg font-bold leading-tight lg:mt-4 lg:min-h-[4rem] lg:flex-none lg:text-base lg:leading-tight;
+    @apply w-[13rem] text-lg font-bold leading-tight lg:mt-4 lg:w-auto lg:min-h-[4rem] lg:flex-none lg:text-base lg:leading-tight;
     color: #ffd34d;
   }
 
@@ -498,6 +524,97 @@
 
   .hud {
     @apply fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center gap-x-4 border-t-4 border-border bg-card px-4 text-card-foreground sm:h-12 sm:flex-nowrap sm:px-6;
+  }
+
+  /* The secrets list. Its top edge keeps clear of the sun, which sits lower as the scenery is scaled up. */
+  .quest-dock {
+    --top: 200px;
+    @apply fixed right-3 flex w-[11.5rem] flex-col;
+    top: var(--top);
+    max-height: calc(100svh - var(--top) - 4.25rem);
+  }
+
+  @media (min-height: 725px) {
+    .quest-dock { --top: 264px; }
+  }
+
+  @media (min-height: 1015px) {
+    .quest-dock { --top: 360px; }
+  }
+
+  @media (max-width: 1279px) {
+    .quest-dock {
+      top: auto;
+      bottom: 4.25rem;
+      max-height: 12.5rem;
+    }
+  }
+
+  /* Beside a panel on the right, it waits on the left. */
+  .quest-dock-left {
+    @apply bottom-auto left-3 right-auto;
+    top: 5.25rem;
+    max-height: calc(100svh - 9.5rem);
+  }
+
+  .quest-dock-rise {
+    animation: dock-rise 0.16s steps(4);
+  }
+
+  .quest-row {
+    @apply flex h-6 w-full items-center gap-1.5 whitespace-nowrap px-1.5 text-left text-[13px] font-medium hover:bg-muted;
+    outline-offset: -4px;
+  }
+
+  .quest-tile {
+    @apply grid h-5 w-5 shrink-0 place-items-center border-2 border-border bg-muted p-0.5;
+  }
+
+  .quest-dock .quest-tile {
+    @apply h-4 w-4 p-0;
+  }
+
+  .quest-tile[data-found='true'] {
+    border-color: #141a3a;
+    background: #fabc2d;
+    box-shadow: inset 0 2px #ffe07a, inset 0 -2px #c47f12;
+  }
+
+  .quest-tile[data-found='true'][data-new='true'] {
+    animation: stamp 0.24s steps(3);
+  }
+
+  .quest-hint {
+    @apply pointer-events-none absolute right-full mr-3 w-48 border-4 border-border bg-card px-2 py-1 text-sm;
+  }
+
+  .quest-dock-left .quest-hint {
+    @apply left-full right-auto ml-3 mr-0;
+  }
+
+  /* The red twin of the gold play key. */
+  .close-key {
+    @apply relative grid h-7 w-7 shrink-0 place-items-center;
+    background: #c9281f;
+    box-shadow: inset 0 0 0 2px #141a3a, inset 4px 0 #ee5a3c, inset 0 4px #ee5a3c, inset 0 -5px #8e1a24;
+  }
+
+  .close-key::after {
+    @apply absolute -inset-1.5;
+    content: '';
+  }
+
+  .close-key:hover {
+    background: #dc3a2a;
+  }
+
+  .close-key:active {
+    background: #8e1a24;
+    box-shadow: inset 0 0 0 2px #141a3a, inset 0 5px #5e0f18;
+  }
+
+  .close-key:active > svg {
+    transform: translateY(2px);
   }
 
   .hud-button {
@@ -781,6 +898,8 @@
   animation: hop 0.8s steps(2) infinite;
 }
 
+@keyframes dock-rise { from { transform: translateY(12px); } }
+@keyframes stamp { from { transform: scale(1.5); } }
 @keyframes badge-roll { 50% { transform: translateX(4px); } }
 @keyframes badge-rock { 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
 @keyframes badge-jolt { 50% { transform: translateY(-2px); } }
@@ -840,8 +959,8 @@
     animation: none;
   }
 
-  .sparkle {
-    animation: none;
+  .sparkle, .quest-dock-rise, .quest-tile[data-new='true'] {
+    animation: none !important;
   }
 
   /* Still golden, without the pulse. */

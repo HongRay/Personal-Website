@@ -8,7 +8,7 @@ const ProjectPopup = () => {
   const { id } = useParams<{ id: string }>();
   const project = projectPopUpDetails.find((proj) => proj.id === id);
   const back = state?.fromIndex
-    ? { to: '/#projects', label: 'Back to home' }
+    ? { to: '/#project-cards', label: 'Back to home' }
     : { to: '/projects', label: 'Back to projects' };
 
   if (!project) {

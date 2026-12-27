@@ -6,7 +6,7 @@ import { useWorld } from './world/world-context';
 const SkillsSection = () => {
   const { burstAt } = useWorld();
   return (
-    <Stage id="skills" zone="forge" className="flex min-h-[125svh] items-center justify-center pb-0">
+    <Stage id="skills" zone="forge" gapBefore={1.9} className="flex min-h-[125svh] items-center justify-center pb-0">
       <AnimatedTechStack />
       <div className="relative w-full max-w-3xl px-4 pb-[42svh] pt-24 sm:px-6">
         <div className="pixel-panel rise p-5 sm:p-7">

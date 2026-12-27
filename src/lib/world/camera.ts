@@ -7,6 +7,10 @@ export interface StagedSection {
   focus: number;
   top: number;
   height: number;
+  /** Phones: screen heights of open scenery before the section's card. */
+  gapBefore?: number;
+  /** Phones: the open scenery comes at the section's end. */
+  gapAfter?: boolean;
 }
 
 export interface CameraTarget {
@@ -53,6 +57,13 @@ const DRIFT_NARROW = 80;
 const HOLD = 0.55;
 /** Every stretch of scrolling moves the camera at least this far. */
 const MIN_STEP = 40;
+/** While a gap is on screen, the camera only edges past the landmark: this far either side, in realm pixels. */
+const GAP_DRIFT = 25;
+/** That slow pass starts this many screen heights below the section's top, and ends this many above its card. */
+const GAP_START = 0.45;
+const GAP_END = 0.35;
+/** For a gap at the section's end, both are measured up from its bottom. */
+const GAP_AFTER = [0.95, 0.55];
 
 interface Stop { eye: number; value: number }
 interface Path { worldX: Stop[]; left: Stop[] }
@@ -79,13 +90,22 @@ function pathThrough(sections: StagedSection[], viewportWidth: number, viewportH
     const pageStart = top + viewportHeight / 2;
     const pageEnd = bottom - viewportHeight / 2;
 
-    const pass = (eye: number, part: number) => {
-      const worldX = zoneX(zone) + (part * 2 - 1) * drift * count;
+    const passAt = (eye: number, worldX: number) => {
       add(path.worldX, eye, worldX);
       add(path.left, eye, worldX - width * focus);
     };
-    pass(i === 0 ? pageStart : i === first ? top + hold : top, (i - first) / count);
-    pass(i === sections.length - 1 ? pageEnd : i === last ? bottom - hold : bottom, (i - first + 1) / count);
+    const pass = (eye: number, part: number) => passAt(eye, zoneX(zone) + (part * 2 - 1) * drift * count);
+    const linger = (from: number, to: number) => {
+      passAt(from, zoneX(zone) - GAP_DRIFT);
+      passAt(to, zoneX(zone) + GAP_DRIFT);
+    };
+
+    // The first section of a zone lingers on its landmark. Any others just carry on from there.
+    if (section.gapBefore && i === first) linger(top + viewportHeight * GAP_START, top + viewportHeight * (section.gapBefore - GAP_END));
+    else if (!sections[first].gapBefore) pass(i === 0 ? pageStart : i === first ? top + hold : top, (i - first) / count);
+
+    if (section.gapAfter) linger(bottom - viewportHeight * GAP_AFTER[0], bottom - viewportHeight * GAP_AFTER[1]);
+    else if (!sections[first].gapBefore || i === last) pass(i === sections.length - 1 ? pageEnd : i === last ? bottom - hold : bottom, (i - first + 1) / count);
   });
 
   // The world has edges. Keep inside them without two stops ending up in the same place.
