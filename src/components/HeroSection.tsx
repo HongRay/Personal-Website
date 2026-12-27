@@ -9,7 +9,7 @@ import SpellBar from './world/SpellBar';
 import Stage from './world/Stage';
 
 const HeroSection = () => (
-  <Stage id="top" zone="arena" focus={0.7} gapAfter className="min-h-[120svh] pb-[100svh] lg:pb-[30svh]">
+  <Stage id="top" zone="arena" focus={0.54} gapAfter className="min-h-[120svh] pb-[100svh] lg:pb-[30svh]">
     <div className="hero-grid grid gap-6 px-4 pt-20 sm:px-6 lg:gap-x-8 lg:gap-y-0 lg:px-12 lg:pt-[max(5rem,10svh)]">
       <div className="phone-plate mx-auto w-full max-w-xl lg:mx-0">
         <h1 className="world-text font-display text-5xl font-bold leading-[0.95] sm:text-7xl">

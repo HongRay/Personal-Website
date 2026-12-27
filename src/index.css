@@ -526,26 +526,14 @@
     @apply fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center gap-x-4 border-t-4 border-border bg-card px-4 text-card-foreground sm:h-12 sm:flex-nowrap sm:px-6;
   }
 
-  /* The secrets list. Its top edge keeps clear of the sun, which sits lower as the scenery is scaled up. */
+  /* The secrets list stands on the status bar, right above the button that opens it. */
   .quest-dock {
-    --top: 200px;
-    @apply fixed right-3 flex w-[11.5rem] flex-col;
-    top: var(--top);
-    max-height: calc(100svh - var(--top) - 4.25rem);
-  }
-
-  @media (min-height: 725px) {
-    .quest-dock { --top: 264px; }
-  }
-
-  @media (min-height: 1015px) {
-    .quest-dock { --top: 360px; }
+    @apply fixed bottom-[3.75rem] right-3 flex w-[11.5rem] flex-col;
+    max-height: calc(100svh - 8.5rem);
   }
 
   @media (max-width: 1279px) {
     .quest-dock {
-      top: auto;
-      bottom: 4.25rem;
       max-height: 12.5rem;
     }
   }

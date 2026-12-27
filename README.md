@@ -6,6 +6,11 @@ walks a camera through a small realm drawn on a canvas behind the page, and most
 Everything on the site was made with the help of Claude and ChatGPT. Sound sources are listed in
 `public/audio/CREDITS.md`.
 
+The pixel effects come from [pixelfx](https://github.com/patch-gg/pixelfx) by Patch, which adapts
+[Sprite Fusion's VFX](https://www.spritefusion.com/pixel-art-vfx) by Hugo Duprez and
+[Hollow Crown](https://github.com/rehan-remade/hollow-crown) by rehan-remade. All three use the MIT License, and their
+notices are published with the site in `public/credits.txt`.
+
 # Installation
 Before running the project, all you need to install is the following: <br>
 - [Node](https://nodejs.org/en/download)<br>
