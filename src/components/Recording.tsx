@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
+import { useVisiblePlayback } from '@/hooks/use-visible-playback';
 import { Clip } from '@/lib/information/experience';
 import { cn } from '@/lib/utils';
 
@@ -9,18 +10,7 @@ const Recording = ({ clip, className }: { clip: Clip; className?: string }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const reducedMotion = useReducedMotion();
   const [wanted, setWanted] = useState(!reducedMotion);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const watch = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { threshold: 0.25 });
-    watch.observe(videoRef.current!);
-    return () => watch.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (wanted && visible) videoRef.current?.play().catch(() => {});
-    else videoRef.current?.pause();
-  }, [wanted, visible]);
+  useVisiblePlayback(videoRef, wanted);
 
   const Icon = wanted ? Pause : Play;
   return (

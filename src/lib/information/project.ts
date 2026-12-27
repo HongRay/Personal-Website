@@ -26,7 +26,7 @@ export const projectDetails = [
       title: 'HeadCount',
       description: HeadCountDescription,
       technologies: ['TypeScript', 'Next.js', 'Python', 'OpenCV', 'Tailwind CSS', ],
-      image: '/SunHack.mp4',
+      image: '/web/headcount.mp4',
       codeLink: 'https://github.com/HongRay/HeadCount',
     },
     {
