@@ -1,9 +1,18 @@
 import { useEffect, useRef } from 'react';
-import { Photo } from '@/lib/information/photos';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Badge, Photo } from '@/lib/information/photos';
 import { KING_HEIGHT, KING_WIDTH, kingFrame } from '@/lib/world/king';
 import { cn } from '@/lib/utils';
+import Pixels from './world/Pixels';
 
-/** Pixel Hong Ray, standing in wherever there is no photo yet. */
+const BADGES: Record<Badge, string[]> = {
+  bicycle: ['............', '.......kkk..', '..kkk...r...', '...r....r...', '...rrrrrr...', '....r..rr...', '.kkkr.r.rkk.', 'k...krrk.r.k', 'k.rrrr.k.r.k', 'k...k..k...k', '.kkk....kkk.', '............'],
+  kayak: ['....kkk.....', '...kCCCk....', 'yy.kCCCk....', 'yyk.kkk.....', '..kkbbb.....', '...bkkbb....', '...bbbkkk...', 'koooooooooyy', '.kooooooooyy', '..kkkkkkkk..', 'wbbwbbwbbwbb', 'bbbbbbbbbbbb'],
+  controller: ['............', '..kkk..kkk..', '.kyyykkyyyk.', 'kyyyyyyyyyyk', 'kykyyyyyyryk', 'kkkkyyyyryrk', 'kykyyyyyyryk', 'kyyykkkkyyyk', 'kyyk....kyyk', '.kk......kk.', '............', '............'],
+  glacier: ['....kk......', '...kwwk.....', '..kwwwwk....', '..kwwiwkkk..', '.kwwiiwkwwk.', '.kwiwiikwwwk', 'kwwiibiiwwik', 'kwiibbiiwiik', 'kiibbiibiibk', 'kibbiibbibbk', 'kkkkkkkkkkkk', '............'],
+};
+
+/** Pixel Hong Ray, for the frame with no photo in it. */
 const KingPortrait = () => {
   const ref = useRef<HTMLCanvasElement>(null);
 
@@ -29,20 +38,41 @@ interface PhotoFrameProps {
   className?: string;
 }
 
-const PhotoFrame = ({ photo, angle = 0, className }: PhotoFrameProps) => (
-  <figure className={cn('photo-frame', className)} style={{ rotate: `${angle}deg` }}>
-    <div className="aspect-square overflow-hidden">
-      {photo.src ? (
-        <img src={photo.src} alt={photo.caption} className={cn('h-full w-full', photo.fit === 'contain' ? 'object-contain' : 'object-cover')} />
-      ) : (
-        <KingPortrait />
-      )}
-    </div>
-    <figcaption className="py-1 text-xs font-medium leading-tight">
-      {photo.caption}
-      {!photo.src && <span className="block opacity-70">photo coming soon</span>}
-    </figcaption>
-  </figure>
-);
+const PhotoFrame = ({ photo, angle = 0, className }: PhotoFrameProps) => {
+  const { src, full, alt, caption, place, fit, badge } = photo;
+  const picture = src ? (
+    <img src={src} alt={alt ?? caption} loading="lazy" className={cn('h-full w-full', fit === 'contain' ? 'object-contain' : 'object-cover')} />
+  ) : (
+    <KingPortrait />
+  );
+
+  return (
+    <figure className={cn('photo-frame', className)} style={{ rotate: `${angle}deg` }}>
+      <div className="relative">
+        {full ? (
+          <Dialog>
+            <DialogTrigger className="block aspect-square w-full cursor-zoom-in overflow-hidden" aria-label={`Enlarge photo: ${alt ?? caption}`}>
+              {picture}
+            </DialogTrigger>
+            <DialogContent
+              aria-describedby={undefined}
+              className="w-max max-w-[min(94vw,64rem)] justify-items-center gap-2 border-4 border-[#141a3a] bg-white p-3 pt-12 text-[#141a3a]"
+            >
+              <img src={full} alt={alt ?? caption} className="max-h-[72svh] w-auto max-w-full object-contain" />
+              <DialogTitle className="text-center text-base font-medium">{[caption, place].filter(Boolean).join(', ')}</DialogTitle>
+            </DialogContent>
+          </Dialog>
+        ) : (
+          <div className="aspect-square overflow-hidden">{picture}</div>
+        )}
+        {badge && <span className="photo-badge" data-badge={badge}><Pixels art={BADGES[badge]} className="w-9" /></span>}
+      </div>
+      <figcaption className="py-1 text-xs font-medium leading-tight">
+        {caption}
+        {place && <span className="block opacity-70">{place}</span>}
+      </figcaption>
+    </figure>
+  );
+};
 
 export default PhotoFrame;

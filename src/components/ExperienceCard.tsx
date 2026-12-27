@@ -14,7 +14,7 @@ const ExperienceCard = ({ experience, fromIndex }: { experience: Experience; fro
       className={`role-card ${experience.current ? 'role-card-gold' : ''}`}
       {...tilt}
     >
-      <span className="role-art">
+      <span className={`role-art ${experience.logoOnDark ? 'bg-[#0d0d0b]' : ''}`}>
         {experience.logo ? (
           <img src={experience.logo} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
         ) : (

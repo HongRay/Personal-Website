@@ -1,5 +1,5 @@
 import { ZoneId } from '@/lib/world/zones';
-import { dtTerminalPreview, Preview } from './experience';
+import { Clip, dtTerminalClip, dtTerminalStats, goodSchoolStats, Stat } from './experience';
 import { Photo, photos } from './photos';
 
 /** The chapters the home page walks through before the full list of roles. */
@@ -14,7 +14,10 @@ export interface Chapter {
   body: string;
   points?: string[];
   photo?: Photo;
-  preview?: Preview;
+  /** A pixel-art logo, shown straight and at a whole-number scale. */
+  logo?: string;
+  clip?: Clip;
+  stats?: Stat[];
   link?: { label: string; href: string };
 }
 
@@ -41,8 +44,10 @@ export const chapters: Chapter[] = [
     status: 'Head developer',
     title: 'DT Terminal',
     role: 'Web, iOS and Android',
-    body: 'A trading platform with live charts, a journal, a tick-level backtester and trade replay. I lead the development, from the charting engine room to the app in your pocket.',
-    preview: dtTerminalPreview,
+    logo: '/DT-Terminal_Logo.png',
+    body: 'A trading platform with live charts, a journal and a backtester. I work across web, mobile and charts, and lead a small team of developers.',
+    clip: dtTerminalClip,
+    stats: dtTerminalStats,
     link: { label: 'Visit DT Terminal', href: 'https://www.thedtterminal.com' },
   },
   {
@@ -53,10 +58,12 @@ export const chapters: Chapter[] = [
     title: 'Good School Learning Hub',
     role: 'CRM Developer',
     photo: { src: '/web/good-school-logo.webp', caption: 'Good School Learning Hub logo', fit: 'contain' },
-    body: 'A CRM tool for a tuition centre. The interesting part was never the database. It was learning how the centre really runs, and building around that.',
+    body: 'I approached this tuition centre myself, and replaced its long, cumbersome Excel system with a CRM its admins find easy to use.',
+    stats: goodSchoolStats,
     points: [
-      'Shaped around how the centre works day to day',
-      'Software for people who would rather be teaching',
+      'PayNow payments, automated emails and professional invoices',
+      'Student, parent and salary management in one place',
+      'Accounts for parents and teachers to view classes',
     ],
   },
 ];

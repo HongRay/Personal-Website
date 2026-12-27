@@ -27,10 +27,34 @@
   export const dtTerminalPreview: Preview = {
     href: 'https://www.thedtterminal.com',
     shots: [
-      { label: 'Charts', src: '/web/dt-terminal-charts.webp', alt: 'A DT Terminal chart with a watchlist and the Edge assistant marking a zone' },
       { label: 'Website', src: '/web/dt-terminal-home.webp', alt: 'The DT Terminal home page: the AI charting and trading improvement platform' },
+      { label: 'Charts', src: '/web/dt-terminal-charts.webp', alt: 'A DT Terminal chart with a watchlist and the Edge assistant marking a zone' },
     ],
   };
+
+  export type StatIcon = 'users' | 'rising' | 'cost' | 'branch' | 'clock';
+  export interface Stat { icon: StatIcon; value: string; label: string }
+
+  /** A silent, looping screen recording. */
+  export interface Clip { title: string; src: string; poster: string; alt: string }
+
+  export const dtTerminalClip: Clip = {
+    title: 'All to help you trade better live',
+    src: '/web/dt-terminal-live.mp4',
+    poster: '/web/dt-terminal-live.webp',
+    alt: 'Screen recording of DT Terminal, using example data: the Edge assistant marks a zone on a live gold chart and follows a trade from entry to close',
+  };
+
+  export const dtTerminalStats: Stat[] = [
+    { icon: 'users', value: '25k', label: 'users reached' },
+    { icon: 'rising', value: 'Positive', label: 'MRR' },
+    { icon: 'cost', value: '80%', label: 'lower hosting cost' },
+  ];
+
+  export const goodSchoolStats: Stat[] = [
+    { icon: 'branch', value: '5', label: 'branches in Singapore' },
+    { icon: 'clock', value: 'Almost 75%', label: 'less admin work' },
+  ];
 
   export interface Experience {
     id: string;
@@ -40,6 +64,8 @@
     duration?: string;
     description: string;
     logo?: string;
+    /** For logos drawn to sit on black. */
+    logoOnDark?: boolean;
     skills: string[];
     /** Roles held right now are shown as gold cards. */
     current?: boolean;
@@ -49,6 +75,8 @@
     location?: string;
     link?: { label: string; href: string };
     preview?: Preview;
+    clip?: Clip;
+    stats?: Stat[];
     achievements?: string[];
     projects?: { name: string; description: string; technologies: string[] }[];
   }
@@ -59,7 +87,7 @@
   const DTTerminalDescription = 'I lead development of DT Terminal, a trading platform that brings live charts, a trading journal, a tick-level backtester and trade replay into one place. ' +
         'It runs on the web and on mobile, with apps for iOS and Android.'
 
-  const CRMDescription = 'I developed a CRM tool for Good School Learning Hub, a tuition centre, shaped around how the people running the centre actually work.'
+  const CRMDescription = 'I approached Good School Learning Hub, a tuition centre with five branches in Singapore, and built an internal CRM to replace the Excel system its admins relied on.'
 
   export const experiences: Experience[] = [
     {
@@ -78,6 +106,8 @@
       company: 'DT Terminal',
       duration: 'July 2026 - Present',
       description: DTTerminalDescription,
+      logo: '/DT-Terminal_Logo.png',
+      logoOnDark: true,
       skills: ['Web', 'iOS', 'Android', 'Technical Leadership'],
       current: true
     },
@@ -147,7 +177,17 @@
       duration: 'July 2026 - Present',
       description: DTTerminalDescription,
       link: { label: 'Visit DT Terminal', href: 'https://www.thedtterminal.com' },
+      logo: '/DT-Terminal_Logo.png',
+      logoOnDark: true,
       preview: dtTerminalPreview,
+      clip: dtTerminalClip,
+      stats: dtTerminalStats,
+      achievements: [
+        'Helped develop every platform: the web app, the mobile app and the live charts, improving user experience and speed.',
+        'Scaled the infrastructure, and helped our non-technical founder cut hosting and deployment costs by 80% by choosing the right tools.',
+        'Lead a small team of developers: mostly juniors, plus one more experienced developer.',
+        'Learnt a lot about the finance industry, especially trading. It left me with a passion for finance tech and AI.'
+      ],
       skills: ['Web', 'iOS', 'Android', 'Technical Leadership'],
       current: true
     },
@@ -158,7 +198,15 @@
       duration: 'July 2026 - December 2026',
       description: CRMDescription,
       logo: '/web/good-school-logo.webp',
-      skills: ['CRM', 'Web Development', 'Education']
+      skills: ['CRM', 'Web Development', 'Education'],
+      stats: goodSchoolStats,
+      achievements: [
+        'Replaced a long, cumbersome Excel system with a user-friendly tool for the admins.',
+        'Added PayNow payments, as the centre requested, and automated emails.',
+        'Brought student, parent and salary management into one place.',
+        'Gave parents and teachers their own accounts, so they can view their students’ classes.',
+        'Cut admin work by almost 75%, and gave parents more professional invoices and emails.'
+      ]
     },
     {
       id: '4',

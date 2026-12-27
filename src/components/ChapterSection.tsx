@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { Chapter } from '@/lib/information/journey';
 import ChapterStrip from './chapter/ChapterStrip';
 import PhotoFrame from './PhotoFrame';
-import SitePreview from './SitePreview';
+import Recording from './Recording';
+import StatTiles from './StatTiles';
 import Stage from './world/Stage';
 
 /** One pinned story panel. The landmark beside it comes alive as the reader scrolls. */
@@ -22,8 +23,10 @@ const ChapterSection = ({ chapter }: { chapter: Chapter }) => {
                 <p className="mt-2 text-lg font-medium">{chapter.role}</p>
               </div>
               {chapter.photo && <PhotoFrame photo={chapter.photo} angle={3} className="w-28 shrink-0 sm:w-36" />}
+              {chapter.logo && <img src={chapter.logo} alt={`${chapter.title} logo`} width={120} height={120} className="pixel-logo" />}
             </header>
-            {chapter.preview && <SitePreview preview={chapter.preview} className="mt-4" />}
+            {chapter.clip && <Recording clip={chapter.clip} className="mt-4" />}
+            {chapter.stats && <StatTiles stats={chapter.stats} className="mt-4" />}
             <p className="mt-4 leading-relaxed text-muted-foreground">{chapter.body}</p>
             {chapter.points && <ul className="mt-4 space-y-2">
               {chapter.points.map((point, i) => (

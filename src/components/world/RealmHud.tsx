@@ -37,7 +37,7 @@ const RealmHud = () => {
         ))}
       </nav>
       <p className="min-w-0 truncate font-bold sm:order-first sm:w-36">{ZONE_LABELS[zone]}</p>
-      <p aria-live="polite" className="hidden w-44 truncate text-right text-sm text-muted-foreground lg:block">
+      <p aria-live="polite" className="hidden w-44 truncate text-right text-sm text-muted-foreground lg:block xl:hidden 2xl:block">
         {latestToy && (found.size === TOYS.length ? 'Every secret found. Well played.' : latestToy.name)}
       </p>
       <div className="ml-auto flex items-center gap-1 sm:gap-2">

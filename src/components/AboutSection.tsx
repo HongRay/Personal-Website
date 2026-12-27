@@ -29,7 +29,7 @@ const AboutSection = () => (
             would be like picking up a programming language. It is not.
           </p>
         </div>
-        <div className="mt-7 grid grid-cols-2 gap-5 sm:grid-cols-4">
+        <div className="mt-7 grid grid-cols-2 gap-x-7 gap-y-6 pr-2">
           {hobbies.map((photo, i) => <PhotoFrame key={photo.caption} photo={photo} angle={ANGLES[i]} />)}
         </div>
       </article>

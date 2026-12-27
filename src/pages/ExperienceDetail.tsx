@@ -1,7 +1,9 @@
 import { Calendar, ExternalLink, MapPin } from 'lucide-react';
 import { useLocation, useParams } from 'react-router-dom';
 import DetailLayout, { BulletList, TagList } from '@/components/DetailLayout';
+import Recording from '@/components/Recording';
 import SitePreview from '@/components/SitePreview';
+import StatTiles from '@/components/StatTiles';
 import { experiencesDetails } from '@/lib/information/experience';
 import { chapters } from '@/lib/information/journey';
 
@@ -25,7 +27,7 @@ const ExperienceDetail = () => {
     <DetailLayout zone={chapters.find((chapter) => chapter.experienceId === id)?.zone ?? 'village'} back={back}>
       <header className="flex flex-col gap-5 sm:flex-row sm:items-center">
         {experience.logo && (
-          <img src={experience.logo} alt="" className="h-24 w-24 border-4 border-border bg-white object-contain p-2" />
+          <img src={experience.logo} alt="" className={experience.logoOnDark ? 'pixel-logo' : 'h-24 w-24 border-4 border-border bg-white object-contain p-2'} />
         )}
         <div>
           <h1 className="font-display text-3xl leading-tight sm:text-4xl">{experience.title}</h1>
@@ -42,6 +44,16 @@ const ExperienceDetail = () => {
       </header>
 
       <p className="mt-7 whitespace-pre-line leading-relaxed text-muted-foreground">{experience.description}</p>
+      {experience.clip && <Recording clip={experience.clip} className="mt-6" />}
+      {experience.stats && <StatTiles stats={experience.stats} className="mt-6" />}
+
+      {experience.achievements && (
+        <>
+          <h2 className="mt-8 font-display text-2xl">What I did</h2>
+          <BulletList items={experience.achievements} />
+        </>
+      )}
+
       {experience.preview && <SitePreview preview={experience.preview} className="mt-6" />}
       {experience.link && (
         <a href={experience.link.href} target="_blank" rel="noopener noreferrer" className="pixel-button mt-6">
@@ -51,13 +63,6 @@ const ExperienceDetail = () => {
 
       <h2 className="mt-8 font-display text-2xl">Skills used</h2>
       <TagList items={experience.skills} />
-
-      {experience.achievements && (
-        <>
-          <h2 className="mt-8 font-display text-2xl">What I did</h2>
-          <BulletList items={experience.achievements} />
-        </>
-      )}
 
       {experience.projects?.map((project) => (
         <section key={project.name} className="mt-8 border-t-4 border-border pt-6">

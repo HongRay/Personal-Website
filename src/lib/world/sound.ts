@@ -57,6 +57,9 @@ const LOOPS = {
 const MUSIC = { file: 'bellberry-square', loudest: 0.64, end: 118.2, fadeIn: 1.5 };
 export const MUSIC_SECONDS = MUSIC.end;
 const VOLUME_KEY = 'realm-music-volume';
+const EFFECTS_KEY = 'realm-effects-volume';
+/** How far the effects slider turns the whole mix above its own levels. The default sits at those levels. */
+const EFFECTS_LOUDEST = 2;
 const DEFAULT_VOLUME = 0.7;
 
 export type SoundName = keyof typeof SOUNDS;
@@ -80,12 +83,15 @@ const LOOP_FADE_IN = 1.5;
 const LOOP_FADE_OUT = 2;
 
 let context: AudioContext | null = null;
-let input: AudioNode | null = null;
+/** Where the music joins the mix. The effects pass through their own volume first. */
+let mix: AudioNode | null = null;
+let input: GainNode | null = null;
 let enabled = false;
 let music: { player: HTMLAudioElement; gain: GainNode } | null = null;
 /** What the visitor asked for. The player itself also stops when sound is off or the tab is hidden. */
 let musicPaused = false;
-let musicVolume = savedVolume();
+let musicVolume = savedVolume(VOLUME_KEY);
+let effectsVolume = savedVolume(EFFECTS_KEY);
 const musicListeners = new Set<() => void>();
 const buffers = new Map<string, AudioBuffer>();
 const loading = new Set<string>();
@@ -149,14 +155,17 @@ function createContext() {
   const master = made.createGain();
   master.gain.value = 0.85;
   limiter.connect(master).connect(made.destination);
-  input = limiter;
+  mix = limiter;
+  input = made.createGain();
+  input.gain.value = effectsGain();
+  input.connect(limiter);
   document.addEventListener('visibilitychange', wakeContext);
   return made;
 }
 
-function savedVolume() {
+function savedVolume(key: string) {
   try {
-    const saved = localStorage.getItem(VOLUME_KEY);
+    const saved = localStorage.getItem(key);
     const volume = saved === null ? NaN : Number(saved);
     return volume >= 0 && volume <= 1 ? volume : DEFAULT_VOLUME;
   } catch {
@@ -181,8 +190,26 @@ export function setMusicVolume(volume: number) {
   musicVolume = volume;
   tellListeners();
   if (enabled && !musicPaused) fadeMusic(musicGain(), 0.05);
+  saveVolume(VOLUME_KEY, volume);
+}
+
+export const getEffectsVolume = () => effectsVolume;
+
+/** Takes the slider position, 0 to 1. */
+export function setEffectsVolume(volume: number) {
+  effectsVolume = volume;
+  if (context) input?.gain.setTargetAtTime(effectsGain(), context.currentTime, 0.02);
+  tellListeners();
+  saveVolume(EFFECTS_KEY, volume);
+}
+
+function effectsGain() {
+  return EFFECTS_LOUDEST * effectsVolume ** 2;
+}
+
+function saveVolume(key: string, volume: number) {
   try {
-    localStorage.setItem(VOLUME_KEY, String(volume));
+    localStorage.setItem(key, String(volume));
   } catch {
     // The setting just lasts for this visit.
   }
@@ -219,7 +246,7 @@ function createMusic(made: AudioContext) {
   });
   const gain = made.createGain();
   gain.gain.value = 0;
-  made.createMediaElementSource(player).connect(gain).connect(input!);
+  made.createMediaElementSource(player).connect(gain).connect(mix!);
   return { player, gain };
 }
 
