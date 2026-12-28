@@ -85,6 +85,8 @@ export class WorldEngine {
   private party = this.target.party;
   private left = 0;
   private pointer = { x: 0.5, sway: 0 };
+  /** Where the mouse rests on the page, so the cursor stays right as the realm moves beneath it. */
+  private mouse: { x: number; y: number } | null = null;
 
   private night: number;
   private nightTarget: number;
@@ -298,7 +300,9 @@ export class WorldEngine {
       slime.grab();
       this.grabbed = { slime, x, y, vx: 0, vy: 0, at: performance.now() };
       slime.drag(x, y);
-      this.canvas.style.cursor = 'grabbing';
+      this.canvas.style.cursor = 'var(--cursor-grabbing)';
+      // Keeps the fist while the slime is dragged over a panel.
+      this.canvas.setPointerCapture(event.pointerId);
       this.wake(3);
       return;
     }
@@ -313,7 +317,10 @@ export class WorldEngine {
   };
 
   private onPointerMove = (event: PointerEvent) => {
-    if (event.pointerType === 'mouse') this.pointer.x = event.clientX / window.innerWidth;
+    if (event.pointerType === 'mouse') {
+      this.pointer.x = event.clientX / window.innerWidth;
+      this.mouse = { x: event.clientX, y: event.clientY };
+    }
     const [x, y] = this.toWorld(event.clientX, event.clientY);
     if (this.grabbed) {
       const now = performance.now();
@@ -324,11 +331,19 @@ export class WorldEngine {
       Object.assign(this.grabbed, { x, y, at: now });
       this.grabbed.slime.drag(x, Math.min(y, this.ground - 8));
       this.wake(3);
-    } else if (event.target === this.canvas) {
-      const slime = this.slimes.some((s) => s.hit(x, y));
-      this.canvas.style.cursor = slime ? 'grab' : this.king.hit(x, y, this.ground) || this.toyAt(x, y) ? 'pointer' : 'crosshair';
+    } else {
+      this.updateCursor();
     }
   };
+
+  /** The sword means a click here only throws a spark. */
+  private updateCursor() {
+    if (this.grabbed || !this.mouse) return;
+    const [x, y] = this.toWorld(this.mouse.x, this.mouse.y);
+    const slime = this.slimes.some((s) => s.hit(x, y));
+    const cursor = `var(--cursor-${slime ? 'grab' : this.king.hit(x, y, this.ground) || this.toyAt(x, y) ? 'hand' : 'sword'})`;
+    if (this.canvas.style.cursor !== cursor) this.canvas.style.cursor = cursor;
+  }
 
   private onPointerUp = () => {
     if (!this.grabbed) return;
@@ -336,7 +351,7 @@ export class WorldEngine {
     const still = performance.now() - at > 90;
     slime.release(still ? 0 : vx * 0.9, still ? 0 : vy * 0.9);
     this.grabbed = null;
-    this.canvas.style.cursor = '';
+    this.updateCursor();
     this.poke('slime', slime.x);
   };
 
@@ -642,6 +657,7 @@ export class WorldEngine {
     if (elapsed < (this.isMoving() ? FRAME_MOVING * 0.75 : FRAME * 0.9)) return;
     this.last = now;
     this.update(Math.min(0.05, elapsed));
+    this.updateCursor();
     this.render();
   };
 

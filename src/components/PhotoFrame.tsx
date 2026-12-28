@@ -54,7 +54,7 @@ const PhotoFrame = ({ photo, angle = 0, small, className }: PhotoFrameProps) => 
       <div className="relative">
         {full ? (
           <Dialog>
-            <DialogTrigger className="block aspect-square w-full cursor-zoom-in overflow-hidden" aria-label={`Enlarge photo: ${alt ?? caption}`}>
+            <DialogTrigger className="block aspect-square w-full overflow-hidden" aria-label={`Enlarge photo: ${alt ?? caption}`}>
               {picture}
             </DialogTrigger>
             <DialogContent

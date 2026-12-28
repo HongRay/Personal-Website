@@ -22,6 +22,9 @@ export default {
 			fontFamily: {
 				display: ['"Pixelify Sans"', '"Trebuchet MS"', 'sans-serif'],
 			},
+			cursor: {
+				pointer: 'var(--cursor-hand)',
+			},
 			colors: {
 				border: 'hsl(var(--border))',
 				input: 'hsl(var(--input))',

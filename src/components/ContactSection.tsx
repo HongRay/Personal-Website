@@ -1,5 +1,6 @@
 import { Download, Github, Linkedin, Mail } from 'lucide-react';
 import { EMAIL_LINK, GITHUB_LINK, LINKEDIN_LINK, RESUME_PATH } from '@/lib/configs';
+import CursorToggle from './CursorToggle';
 import Stage from './world/Stage';
 
 const ContactSection = () => (
@@ -22,12 +23,13 @@ const ContactSection = () => (
         </a>
       </div>
     </div>
-    <p className="world-label absolute inset-x-0 bottom-20 px-5 text-center text-xs font-medium leading-tight sm:bottom-16 sm:text-base">
+    <p className="world-label absolute inset-x-0 bottom-20 px-5 text-center text-xs font-medium leading-tight sm:bottom-14 sm:text-base">
       Everything on this page was made with the help of Claude and ChatGPT.
       <br />
       Pixel effects from{' '}
       <a href="https://github.com/patch-gg/pixelfx" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">pixelfx</a><span className="hidden sm:inline">, with work by Sprite Fusion and Hollow Crown</span>.{' '}
       <a href="/credits.txt" target="_blank" className="underline underline-offset-2">All credits</a>
+      <CursorToggle />
     </p>
   </Stage>
 );

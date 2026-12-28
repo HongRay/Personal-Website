@@ -106,12 +106,99 @@
   }
 }
 
+/* Pixel cursors, drawn by scripts/cursors.mjs. Touch, high contrast and forced colours keep the visitor's own. */
+@layer base {
+  :root {
+    --cursor-page: auto;
+    --cursor-arrow: auto;
+    --cursor-hand: pointer;
+    --cursor-grab: grab;
+    --cursor-grabbing: grabbing;
+    --cursor-sword: crosshair;
+  }
+
+  @media (hover: hover) and (pointer: fine) and (forced-colors: none) and (prefers-contrast: no-preference) {
+    /* Browsers drop a cursor that would cross the page's right edge, so a second image reaches left from there. */
+    :root:not([data-standard-cursor]) {
+      --cursor-page: url('/cursors/hand.png') 2 2, url('/cursors/hand-flip.png') 31 2, auto;
+      --cursor-arrow: url('/cursors/arrow.png') 2 2, url('/cursors/arrow-flip.png') 31 2, auto;
+      --cursor-hand: url('/cursors/hand.png') 2 2, url('/cursors/hand-flip.png') 31 2, pointer;
+      --cursor-grab: url('/cursors/grab.png') 16 16, url('/cursors/grab.png') 31 16, grab;
+      --cursor-grabbing: url('/cursors/grabbing.png') 16 16, url('/cursors/grabbing.png') 31 16, grabbing;
+      --cursor-sword: url('/cursors/sword.png') 2 2, url('/cursors/sword-flip.png') 31 2, default;
+    }
+
+    @supports (cursor: image-set(url('/cursors/arrow.png') 1x) 2 2, auto) {
+      :root:not([data-standard-cursor]) {
+        --cursor-page:
+          image-set(url('/cursors/hand.png') 1x, url('/cursors/hand@2x.png') 2x) 2 2,
+          image-set(url('/cursors/hand-flip.png') 1x, url('/cursors/hand-flip@2x.png') 2x) 31 2,
+          auto;
+        --cursor-arrow:
+          image-set(url('/cursors/arrow.png') 1x, url('/cursors/arrow@2x.png') 2x) 2 2,
+          image-set(url('/cursors/arrow-flip.png') 1x, url('/cursors/arrow-flip@2x.png') 2x) 31 2,
+          auto;
+        --cursor-hand:
+          image-set(url('/cursors/hand.png') 1x, url('/cursors/hand@2x.png') 2x) 2 2,
+          image-set(url('/cursors/hand-flip.png') 1x, url('/cursors/hand-flip@2x.png') 2x) 31 2,
+          pointer;
+        --cursor-grab:
+          image-set(url('/cursors/grab.png') 1x, url('/cursors/grab@2x.png') 2x) 16 16,
+          image-set(url('/cursors/grab.png') 1x, url('/cursors/grab@2x.png') 2x) 31 16,
+          grab;
+        --cursor-grabbing:
+          image-set(url('/cursors/grabbing.png') 1x, url('/cursors/grabbing@2x.png') 2x) 16 16,
+          image-set(url('/cursors/grabbing.png') 1x, url('/cursors/grabbing@2x.png') 2x) 31 16,
+          grabbing;
+        --cursor-sword:
+          image-set(url('/cursors/sword.png') 1x, url('/cursors/sword@2x.png') 2x) 2 2,
+          image-set(url('/cursors/sword-flip.png') 1x, url('/cursors/sword-flip@2x.png') 2x) 31 2,
+          default;
+      }
+    }
+
+    /* The gauntlet covers the whole page, text included. The sword is only for empty parts of the realm, where a
+       click throws a spark, and the bottom bar keeps the plain arrow and I-beam. */
+    body, .quest-dock {
+      cursor: var(--cursor-page);
+    }
+
+    .hud {
+      cursor: var(--cursor-arrow);
+    }
+
+    .hud > p {
+      cursor: text;
+    }
+
+    a[href], button, [role='button'] {
+      cursor: var(--cursor-hand);
+    }
+
+    :disabled {
+      cursor: not-allowed;
+    }
+  }
+}
+
 @layer components {
   /* The live realm sits behind everything; only real content takes clicks away from it. */
   .world-canvas {
     @apply fixed left-0 top-0 z-0 select-none;
     image-rendering: pixelated;
     touch-action: pan-y;
+    cursor: var(--cursor-sword);
+  }
+
+  /* Only offered where the pixel cursors show. */
+  .cursor-toggle {
+    @apply hidden;
+  }
+
+  @media (hover: hover) and (pointer: fine) and (forced-colors: none) and (prefers-contrast: no-preference) {
+    .cursor-toggle {
+      @apply mx-auto block;
+    }
   }
 
   .world-content {
