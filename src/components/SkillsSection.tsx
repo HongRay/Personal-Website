@@ -9,7 +9,7 @@ const SkillsSection = () => {
     <Stage id="skills" zone="forge" gapBefore={1.9} className="flex min-h-[125svh] items-center justify-center pb-0">
       <AnimatedTechStack />
       <div className="relative w-full max-w-3xl px-4 pb-[42svh] pt-24 sm:px-6">
-        <div className="pixel-panel rise p-5 sm:p-7">
+        <div className="pixel-panel rise scroll-mt-24 p-5 sm:p-7">
           <h2 className="font-display text-4xl sm:text-5xl">Inventory</h2>
           <p className="mt-2 text-muted-foreground">
             Languages, frameworks and tools I've worked with. Click the loose ones floating around to pop them.

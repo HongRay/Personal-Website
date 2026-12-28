@@ -15,16 +15,16 @@ const ProjectClip = ({ src }: { src: string }) => {
   return <video ref={videoRef} src={src} poster={src.replace('.mp4', '.webp')} loop muted playsInline preload="none" className="project-media" />;
 };
 
-const ProjectLink = ({ project, fromIndex, children }: { project: Project; fromIndex: boolean; children: ReactNode }) => {
+const ProjectLink = ({ project, children }: { project: Project; children: ReactNode }) => {
   const className = 'project-card pixel-panel group';
   return project.hasDetailPage ? (
-    <Link to={`/projects/${project.id}`} state={{ fromIndex }} className={className}>{children}</Link>
+    <Link to={`/projects/${project.id}`} state={{ fromIndex: true }} className={className}>{children}</Link>
   ) : (
     <a href={project.codeLink} target="_blank" rel="noopener noreferrer" className={className}>{children}</a>
   );
 };
 
-const ProjectSection = ({ isIndexPage = false }: { isIndexPage?: boolean }) => (
+const ProjectSection = () => (
   <Stage id="projects" zone="village" gapBefore={1.9} className="min-h-[135svh]">
     <div className="mx-auto max-w-6xl px-4 pt-[16svh] sm:px-6">
       <div id="project-cards" className="pixel-panel rise mb-8 scroll-mt-24 inline-block px-5 py-4">
@@ -34,7 +34,7 @@ const ProjectSection = ({ isIndexPage = false }: { isIndexPage?: boolean }) => (
       <div className="grid gap-7 md:grid-cols-3">
         {projectDetails.map((project, i) => (
           <div key={project.title} className="deal h-full" style={{ '--i': i } as CSSProperties}>
-            <ProjectLink project={project} fromIndex={isIndexPage}>
+            <ProjectLink project={project}>
               {project.image.endsWith('.mp4') ? (
                 <ProjectClip src={project.image} />
               ) : (

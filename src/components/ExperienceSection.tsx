@@ -3,7 +3,7 @@ import { experiences } from '@/lib/information/experience';
 import ExperienceCard from './ExperienceCard';
 import Stage from './world/Stage';
 
-const ExperienceSection = ({ isIndexPage = false }: { isIndexPage?: boolean }) => (
+const ExperienceSection = () => (
   <Stage id="experience" zone="village" gapBefore={1.9} className="min-h-[150svh] pb-[42svh]">
     <div className="mx-auto max-w-6xl px-4 pt-[16svh] sm:px-6">
       <div id="experience-cards" className="pixel-panel rise mb-10 scroll-mt-24 inline-block px-5 py-4">
@@ -13,7 +13,7 @@ const ExperienceSection = ({ isIndexPage = false }: { isIndexPage?: boolean }) =
       <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {experiences.map((experience, i) => (
           <li key={experience.id} className="deal h-full" style={{ '--i': i } as CSSProperties}>
-            <ExperienceCard experience={experience} fromIndex={isIndexPage} />
+            <ExperienceCard experience={experience} />
           </li>
         ))}
       </ul>

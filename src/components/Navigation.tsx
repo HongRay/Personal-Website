@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Download, Menu, X } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { RESUME_PATH } from '@/lib/configs';
+import { useCurrentSection } from '@/hooks/use-current-section';
 import DarkModeToggleButton from './ui/DarkModeToggle';
 
 const navItems = [
@@ -13,17 +14,18 @@ const navItems = [
 ];
 
 const Navigation = () => {
-  const { pathname } = useLocation();
+  const { key } = useLocation();
+  const current = useCurrentSection();
   const [isOpen, setIsOpen] = useState(false);
 
-  useEffect(() => setIsOpen(false), [pathname]);
+  useEffect(() => setIsOpen(false), [key]);
 
   const links = navItems.map((item) => (
     <Link
       key={item.path}
       to={item.path}
-      aria-current={pathname === item.path ? 'page' : undefined}
-      className="px-3 py-2 font-medium hover:bg-muted aria-[current=page]:text-highlight"
+      aria-current={current === item.path ? 'location' : undefined}
+      className="px-3 py-2 font-medium hover:bg-muted aria-[current=location]:text-highlight"
     >
       {item.name}
     </Link>

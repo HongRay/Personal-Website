@@ -8,7 +8,7 @@ const ANGLES = [-3, 2, -2, 3];
 const AboutSection = () => (
   <Stage id="about" zone="wilds" focus={0.25} gapBefore={1.2} className="min-h-[130svh]">
     <div className="stage-panel stage-panel-right">
-      <article className="pixel-panel rise p-5 sm:p-7">
+      <article className="pixel-panel rise scroll-mt-24 p-5 sm:p-7">
         <div className="flex items-center gap-5">
           <img
             src="/web/profile.webp"

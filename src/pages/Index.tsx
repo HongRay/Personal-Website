@@ -14,8 +14,8 @@ const Index = () => (
     <AboutSection />
     {chapters.map((chapter) => <ChapterSection key={chapter.zone} chapter={chapter} />)}
     <SkillsSection />
-    <ProjectSection isIndexPage />
-    <ExperienceSection isIndexPage />
+    <ProjectSection />
+    <ExperienceSection />
     <FrontierSection />
     <ContactSection />
   </>

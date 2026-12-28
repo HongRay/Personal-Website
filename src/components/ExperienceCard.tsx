@@ -5,12 +5,12 @@ import { Experience } from '@/lib/information/experience';
 const MAX_TAGS = 4;
 
 /** A collectible card for one role. Current roles get the gold frame. */
-const ExperienceCard = ({ experience, fromIndex }: { experience: Experience; fromIndex: boolean }) => {
+const ExperienceCard = ({ experience }: { experience: Experience }) => {
   const tilt = useTilt<HTMLAnchorElement>();
   return (
     <Link
       to={`/experience/${experience.id}`}
-      state={{ fromIndex }}
+      state={{ fromIndex: true }}
       className={`role-card ${experience.current ? 'role-card-gold' : ''}`}
       {...tilt}
     >
