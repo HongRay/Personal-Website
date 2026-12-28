@@ -41,7 +41,7 @@ export const chapters: Chapter[] = [
     experienceId: '6',
     zone: 'keep',
     side: 'right',
-    status: 'Founding engineer',
+    status: 'Lead founding engineer',
     title: 'DT Terminal',
     role: 'Web, iOS and Android',
     logo: '/DT-Terminal_Logo.png',

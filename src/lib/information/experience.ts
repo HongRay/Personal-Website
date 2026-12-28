@@ -102,7 +102,7 @@
     },
     {
       id: '6',
-      title: 'Founding Engineer',
+      title: 'Lead Founding Engineer',
       company: 'DT Terminal',
       duration: 'July 2026 - Present',
       description: DTTerminalDescription,
@@ -172,7 +172,7 @@
     },
     {
       id: '6',
-      title: 'Founding Engineer',
+      title: 'Lead Founding Engineer',
       company: 'DT Terminal',
       duration: 'July 2026 - Present',
       description: DTTerminalDescription,

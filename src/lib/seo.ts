@@ -27,7 +27,7 @@ export const PAGES: PageInfo[] = [
   {
     path: '/',
     title: `${NAME} | Portfolio`,
-    description: `${NAME}: application engineer at Rohde & Schwarz and founding engineer of DT Terminal. An interactive pixel-art portfolio.`,
+    description: `${NAME}: application engineer at Rohde & Schwarz and lead founding engineer of DT Terminal. An interactive pixel-art portfolio.`,
   },
   {
     path: '/about',

@@ -1,6 +1,6 @@
-import { ChevronDown } from 'lucide-react';
 import { photos } from '@/lib/information/photos';
 import Belief from './Belief';
+import { AdventurePrompt, ScrollCue } from './HeroCues';
 import HugRobot from './HugRobot';
 import PhotoFrame from './PhotoFrame';
 import WavingHand from './WavingHand';
@@ -12,26 +12,28 @@ const HeroSection = () => (
   <Stage id="top" zone="arena" focus={0.54} gapAfter className="min-h-[120svh] pb-[100svh] lg:pb-[30svh]">
     <div className="hero-grid grid gap-6 px-4 pt-20 sm:px-6 lg:gap-x-8 lg:gap-y-0 lg:px-12 lg:pt-[max(5rem,10svh)]">
       <div className="phone-plate mx-auto w-full max-w-xl lg:mx-0">
-        <h1 className="world-text font-display text-5xl font-bold leading-[0.95] sm:text-7xl">
-          Hi, I am <WavingHand className="inline-block h-[0.95em] w-[0.95em] align-[-0.1em]" />
-          <br />
-          Hong Ray
-        </h1>
+        <div className="flex items-center gap-3 xl:gap-4">
+          <h1 className="world-text shrink-0 font-display text-[clamp(2rem,11.5vw,3rem)] font-bold leading-[0.95] sm:text-7xl sm:leading-[0.95] lg:text-5xl lg:leading-[0.95] xl:text-7xl xl:leading-[0.95]">
+            Hi, I am <WavingHand className="inline-block h-[0.95em] w-[0.95em] align-[-0.1em]" />
+            <br />
+            Hong Ray
+          </h1>
+          <PhotoFrame
+            photo={photos.glacier}
+            angle={4}
+            small
+            className="w-[min(24vw,6rem)] shrink-0 sm:w-28 lg:w-[6.5rem] xl:w-28 min-[1400px]:w-32 min-[1800px]:w-36"
+          />
+        </div>
         <p className="world-text mt-3 text-lg font-medium">
-          Application engineer by day, founding engineer of DT Terminal, and king of a few slimes.
+          Application engineer by day, lead founding engineer of DT Terminal, and king of a few slimes.
         </p>
       </div>
       <SoundInvite className="lg:col-start-2 lg:row-span-2 lg:row-start-1" />
-      <div className="phone-plate mx-auto w-full max-w-xl lg:mx-0 lg:mt-5">
+      <div className="phone-plate mx-auto w-full max-w-xl lg:mx-0 lg:mt-4">
+        <AdventurePrompt />
         <SpellBar className="lg:grid-cols-3 xl:grid-cols-4" />
-        <div className="mt-5 max-w-sm">
-          <p className="world-text flex items-center gap-2 font-display text-2xl">
-            Scroll to explore <ChevronDown className="h-6 w-6 animate-marker" strokeWidth={3} aria-hidden="true" />
-          </p>
-          <p className="world-text mt-1 font-medium">
-            This whole website is a playground, packed with fun buttons. Click, drag and throw things as you go.
-          </p>
-        </div>
+        <ScrollCue />
       </div>
       <div className="mx-auto max-w-xl lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:mx-0 lg:mr-20 xl:mr-[10.5rem]">
         <div className="flex items-start justify-center gap-4">

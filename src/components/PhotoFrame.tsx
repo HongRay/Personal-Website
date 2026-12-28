@@ -10,6 +10,7 @@ const BADGES: Record<Badge, string[]> = {
   kayak: ['....kkk.....', '...kCCCk....', 'yy.kCCCk....', 'yyk.kkk.....', '..kkbbb.....', '...bkkbb....', '...bbbkkk...', 'koooooooooyy', '.kooooooooyy', '..kkkkkkkk..', 'wbbwbbwbbwbb', 'bbbbbbbbbbbb'],
   controller: ['............', '..kkk..kkk..', '.kyyykkyyyk.', 'kyyyyyyyyyyk', 'kykyyyyyyryk', 'kkkkyyyyryrk', 'kykyyyyyyryk', 'kyyykkkkyyyk', 'kyyk....kyyk', '.kk......kk.', '............', '............'],
   glacier: ['....kk......', '...kwwk.....', '..kwwwwk....', '..kwwiwkkk..', '.kwwiiwkwwk.', '.kwiwiikwwwk', 'kwwiibiiwwik', 'kwiibbiiwiik', 'kiibbiibiibk', 'kibbiibbibbk', 'kkkkkkkkkkkk', '............'],
+  tree: ['...kkkk.....', '..kggggkkk..', '.kggggkgggk.', 'kgggdkkggdgk', 'kgddktkddddk', '.kkttktkkkk.', '...kttttk...', '....kgttk...', '....kdgtk...', '...kttgttk..', '..kttktkttk.', '..kkkkkkkkk.'],
 };
 
 /** Pixel Hong Ray, for the frame with no photo in it. */
@@ -35,13 +36,15 @@ interface PhotoFrameProps {
   photo: Photo;
   /** Degrees the print hangs off straight. */
   angle?: number;
+  /** A small print for the top of the page: it loads at once and wears a smaller badge. */
+  small?: boolean;
   className?: string;
 }
 
-const PhotoFrame = ({ photo, angle = 0, className }: PhotoFrameProps) => {
+const PhotoFrame = ({ photo, angle = 0, small, className }: PhotoFrameProps) => {
   const { src, full, alt, caption, place, fit, badge } = photo;
   const picture = src ? (
-    <img src={src} alt={alt ?? caption} loading="lazy" className={cn('h-full w-full', fit === 'contain' ? 'object-contain' : 'object-cover')} />
+    <img src={src} alt={alt ?? caption} loading={small ? 'eager' : 'lazy'} className={cn('h-full w-full', fit === 'contain' ? 'object-contain' : 'object-cover')} />
   ) : (
     <KingPortrait />
   );
@@ -65,7 +68,11 @@ const PhotoFrame = ({ photo, angle = 0, className }: PhotoFrameProps) => {
         ) : (
           <div className="aspect-square overflow-hidden">{picture}</div>
         )}
-        {badge && <span className="photo-badge" data-badge={badge}><Pixels art={BADGES[badge]} className="w-9" /></span>}
+        {badge && (
+          <span className={cn('photo-badge', small && '-right-4 bottom-0.5 h-8 w-8')} data-badge={badge}>
+            <Pixels art={BADGES[badge]} className={small ? 'w-6' : 'w-9'} />
+          </span>
+        )}
       </div>
       <figcaption className="py-1 text-xs font-medium leading-tight">
         {caption}
