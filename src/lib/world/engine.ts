@@ -101,6 +101,8 @@ export class WorldEngine {
   private props!: { chest: Effect; frog: Effect; portal: Effect; fire: Effect; butterflies: Effect[] };
   private chestOpen = false;
   private portalTune = 0;
+  /** How far the portal has opened, 0 to 1. It grows as the frontier is read, and never shrinks back. */
+  private portalOpen = 0.3;
   private fireTune = 0;
   private candles: Candle[] = Array.from({ length: 11 }, (_, i) => ({
     height: 10 + hash(i, 1, 40) * 34, body: 12 + hash(i, 2, 40) * 16, up: hash(i, 3, 40) > 0.4, kick: 0,
@@ -724,9 +726,11 @@ export class WorldEngine {
 
   private visibleProps(): Effect[] {
     const { frog, portal, fire, butterflies } = this.props;
-    const open = this.target.zone === 'frontier' ? Math.min(1, 0.25 + this.target.progress * 1.1) : 0.3;
-    portal.options.width = 9 + open * 17;
-    portal.options.height = 15 + open * 25;
+    const { zone, progress } = this.target;
+    const open = zone === 'camp' ? 1 : zone === 'frontier' ? Math.min(1, 0.25 + progress * 1.1) : 0;
+    this.portalOpen = Math.max(this.portalOpen, open);
+    portal.options.width = 9 + this.portalOpen * 17;
+    portal.options.height = 15 + this.portalOpen * 25;
     return [...this.torches, frog, portal, fire, ...butterflies].filter((effect) => this.inView(effect.options.x));
   }
 
