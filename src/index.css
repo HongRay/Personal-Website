@@ -211,20 +211,77 @@
     }
   }
 
+  /* While an effect plays on a phone or tablet, the introduction steps aside to show it. */
+  @media (max-width: 1023px) {
+    .hero-grid > * {
+      transition: opacity 0.3s steps(4), background-color 0.3s steps(4);
+    }
+
+    .hero-grid:has([data-show]) > * {
+      transition-duration: 0.2s;
+    }
+
+    .hero-grid:has([data-show='tray']) > *,
+    .hero-grid:has([data-show='grid']) > :not(:has([data-show])) {
+      opacity: 0;
+    }
+
+    .hero-grid > .phone-plate:has([data-show='grid']) {
+      background-color: transparent;
+    }
+  }
+
+  /* Fills the strip of soil between the characters' feet and the status bar. */
+  .spell-tray {
+    @apply fixed inset-x-0 bottom-[68px] z-30 flex h-16 items-center text-white sm:bottom-12;
+    background: #0c1130;
+  }
+
+  .spell-tray-row {
+    @apply relative flex h-full min-w-0 flex-1 items-center overflow-x-auto overscroll-x-contain px-1;
+    scrollbar-width: none;
+  }
+
+  .spell-tray-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .spell-tray-item {
+    @apply shrink-0;
+  }
+
+  .spell-tray-button {
+    @apply flex h-14 w-[4.5rem] flex-col items-center justify-center gap-1 whitespace-nowrap text-[11px] font-bold leading-none;
+    outline-offset: -4px;
+  }
+
+  .spell-tray-item[data-active] > .spell-tray-button {
+    box-shadow: inset 0 0 0 2px #ffd34d;
+  }
+
+  .spell-tray-button:active > svg {
+    transform: scale(0.85);
+  }
+
+  .spell-tray-close {
+    @apply grid h-full w-11 shrink-0 place-items-center border-l-2 border-white/30;
+    outline-offset: -4px;
+  }
+
   /* The scroll line keeps its distance from the effect buttons, as far as the screen's height allows. */
   .scroll-cue {
-    @apply mt-8;
+    @apply mt-8 lg:mt-6;
   }
 
   @media (min-width: 1280px) and (min-height: 701px) {
     .scroll-cue {
-      @apply mt-10;
+      @apply mt-7;
     }
   }
 
   @media (min-width: 1400px) and (min-height: 850px) {
     .scroll-cue {
-      @apply mt-16;
+      @apply mt-10;
     }
   }
 
@@ -1006,6 +1063,10 @@
 
   .animate-float, .animate-pop, .animate-wave, .animate-marker, .animate-hop, .cue-hand, .scroll-wheel, .scroll-swipe {
     animation: none;
+  }
+
+  .hero-grid > * {
+    transition: none !important;
   }
 
   .sparkle, .quest-dock-rise, .quest-tile[data-new='true'] {
