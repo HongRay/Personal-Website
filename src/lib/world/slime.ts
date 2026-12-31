@@ -1,4 +1,4 @@
-import { Ctx, rect } from './draw';
+import { createSurface, Ctx, rect } from './draw';
 
 const GRAVITY = 760;
 const REACH = 16;
@@ -8,11 +8,78 @@ const HOP_SECONDS = 0.4;
 const STEP_SPEED = 80;
 
 const SKINS = [
-  ['#14356b', '#2563b8', '#3f8fe8', '#8cc8ff', '#e6f6ff'],
-  ['#7a4308', '#c97a12', '#fabc2d', '#ffe07a', '#fff8dc'],
-  ['#5a1a52', '#a63593', '#e561c6', '#ffa8e8', '#fff0fb'],
-  ['#1c5230', '#2f8a48', '#58c662', '#a6ee94', '#f0ffe6'],
+  ['#222d67', '#3551b1', '#347beb', '#49bbff', '#8be9ff', '#ddffff'],
+  ['#642344', '#c34835', '#f8802e', '#ffb833', '#ffdf63', '#fff9c9'],
+  ['#592054', '#ad367a', '#eb5999', '#ff83b0', '#ffbad0', '#ffefff'],
+  ['#124356', '#0d8780', '#21bd99', '#68df88', '#acf890', '#f6ffd7'],
 ] as const;
+
+// A pair of little fins, a shiny domed head and a scalloped jelly base.
+const JELLY = [
+  '........00......00........',
+  '.......05500..00550.......',
+  '.......054430034450.......',
+  '........0443333440........',
+  '.........02222220.........',
+  '.......000000000000.......',
+  '.....0044555555544400.....',
+  '....044554444444444330....',
+  '...04555444444333333330...',
+  '...05554444333333333320...',
+  '..0455444333333333333220..',
+  '..0444443333333333333320..',
+  '.044443333333333333333220.',
+  '.044433333333333333333220.',
+  '.043333333333333333332220.',
+  '04333333333333333333322210',
+  '04333333333333333333222210',
+  '03333333333333333332221110',
+  '02333333333333333222221110',
+  '.022233333333332222211110.',
+  '.012222222222222211122210.',
+  '..0112211111111111111110..',
+  '...00000001111110000000...',
+  '..........000000..........',
+];
+
+const frames = new Map<number, HTMLCanvasElement>();
+
+function jellyFrame(skin: number, glasses: boolean, facing: number, closed: boolean) {
+  const key = skin * 8 + (glasses ? 4 : 0) + (facing < 0 ? 2 : 0) + Number(closed);
+  const cached = frames.get(key);
+  if (cached) return cached;
+  const [canvas, ctx] = createSurface(26, JELLY.length);
+  const colors = SKINS[skin];
+  JELLY.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] !== '.') rect(ctx, x, y, 1, 1, colors[Number(row[x])]);
+    }
+  });
+
+  const ink = '#291c41';
+  const cx = 13 + facing;
+  for (const side of [-1, 1]) {
+    const x = cx + side * 5;
+    if (glasses) {
+      rect(ctx, x - 3, 10, 6, 1, ink);
+      rect(ctx, x - 3, 17, 6, 1, ink);
+      rect(ctx, x - 4, 11, 1, 6, ink);
+      rect(ctx, x + 3, 11, 1, 6, ink);
+      rect(ctx, x - 3, 11, 2, 1, '#ffffff');
+    }
+    if (closed) rect(ctx, x - 2, 14, 4, 1, ink);
+    else {
+      rect(ctx, x - 1, 12, 3, 4, ink);
+      rect(ctx, x - 1, 12, 1, 1, '#ffffff');
+    }
+    rect(ctx, x + side * 3 - 2, glasses ? 18 : 16, 3, 1, '#ff8a96');
+  }
+  if (glasses) rect(ctx, cx - 1, 12, 2, 1, ink);
+  rect(ctx, cx - 2, 16, 4, 1, ink);
+  rect(ctx, cx - 1, 17, 2, 1, '#ac345b');
+  frames.set(key, canvas);
+  return canvas;
+}
 
 /** A springy companion that follows the reader and can be grabbed and flung. */
 export class Slime {
@@ -123,37 +190,10 @@ export class Slime {
   }
 
   draw(ctx: Ctx, cameraX: number) {
-    const [dark, shade, base, light, shine] = SKINS[this.skin % SKINS.length];
+    const sprite = jellyFrame(this.skin % SKINS.length, this.glasses, this.facing, this.blink < 0);
     const s = Math.max(-0.45, Math.min(0.45, this.squash));
-    const w = Math.round(13 * this.scale * (1 + s));
-    const h = Math.round(17 * this.scale * (1 - s));
-    const cx = Math.round(this.x - cameraX);
-    const bottom = Math.round(this.y);
-    for (let row = 0; row < h; row++) {
-      const t = (row + 0.5) / h;
-      const half = Math.round(w * Math.min(1, Math.sqrt(1 - (1 - Math.min(1, t * 1.35)) ** 2)));
-      const y = bottom - h + row;
-      rect(ctx, cx - half - 1, y, half * 2 + 2, 1, dark);
-      rect(ctx, cx - half, y, half * 2, 1, t > 0.72 ? shade : base);
-      rect(ctx, cx - half, y, Math.max(1, Math.round(half * 0.5)), 1, t > 0.72 ? base : light);
-    }
-    rect(ctx, cx - w * 0.5, bottom - h * 0.82, 4 * this.scale, 2, shine);
-    rect(ctx, cx - w, bottom, w * 2, 1, dark);
-
-    const eye = Math.round(bottom - h * 0.48);
-    const look = this.facing * 2;
-    for (const side of [-1, 1]) {
-      const ex = cx + look + side * 5 - 1;
-      rect(ctx, ex, eye, 3, this.blink < 0 ? 1 : 4, '#10132e');
-      if (this.blink >= 0) rect(ctx, ex, eye, 1, 1, '#ffffff');
-      if (!this.glasses) continue;
-      const frame = '#1d1f36';
-      rect(ctx, ex - 2, eye - 2, 7, 1, frame);
-      rect(ctx, ex - 2, eye + 5, 7, 1, frame);
-      rect(ctx, ex - 2, eye - 2, 1, 8, frame);
-      rect(ctx, ex + 4, eye - 2, 1, 8, frame);
-    }
-    if (this.glasses) rect(ctx, cx + look - 1, eye, 2, 1, '#1d1f36');
-    rect(ctx, cx + look - 1, eye + 6, 3, 1, dark);
+    const w = Math.round(sprite.width * this.scale * (1 + s));
+    const h = Math.round(sprite.height * this.scale * (1 - s));
+    ctx.drawImage(sprite, Math.round(this.x - cameraX - w / 2), Math.round(this.y - h + 1), w, h);
   }
 }

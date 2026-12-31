@@ -1,4 +1,5 @@
 import { arch, battlements, bricks, Ctx, hash, Ramp, rect, roof } from './draw';
+import { flower, orchardTree, shrub, vine } from './grove';
 import { autumnTree, pine } from './scenery';
 import { SCENES } from './scenes';
 import { CLAY, GOLD, Lamp, NAVY, paving, PLASTER, SAND, SLATE, STONE, VOID, WINDOW, WOOD } from './scenes/kit';
@@ -11,17 +12,32 @@ export const lakeHalfWidth = (row: number) =>
   Math.round(64 - (row / LAKE_DEPTH) ** 2.2 * 34 - (hash(row >> 1, 2, 30) - 0.5) * 5);
 
 function terrain(ctx: Ctx, ground: number, height: number) {
-  rect(ctx, 0, ground, WORLD_WIDTH, height - ground, '#3a2a25');
-  rect(ctx, 0, ground + 14, WORLD_WIDTH, height - ground, '#2c2020');
+  const soil = ['#3b213e', '#623348', '#91494a', '#bb6949', '#ed9a54'];
+  rect(ctx, 0, ground, WORLD_WIDTH, height - ground, soil[0]);
+  // Irregular courses of rounded stones under the grassy lip.
+  for (let row = 0; ground + row * 10 < height; row++) {
+    const y = ground + row * 10;
+    for (let x = -6 * (row % 2); x < WORLD_WIDTH;) {
+      const w = 11 + Math.floor(hash(x, row, 17) * 12);
+      const tone = row > 2 ? 1 : hash(x, row, 8) > 0.5 ? 2 : 1;
+      rect(ctx, x + 2, y, w - 4, 10, soil[tone]);
+      rect(ctx, x, y + 2, w - 1, 6, soil[tone]);
+      rect(ctx, x + 1, y + 1, w - 3, 8, soil[tone]);
+      rect(ctx, x + 2, y + 1, w - 5, 2, soil[tone + 1]);
+      rect(ctx, x + 1, y + 2, 2, 4, soil[tone + 1]);
+      rect(ctx, x + 3, y + 1, 4, 1, soil[tone + 2]);
+      x += w;
+    }
+  }
   for (let x = 0; x < WORLD_WIDTH; x++) {
-    const r = hash(x, 0, 21);
-    const depth = 4 + Math.round(Math.sin(x / 7) + r * 2);
-    rect(ctx, x, ground, 1, depth, '#3c7a3e');
-    rect(ctx, x, ground, 1, 2, '#6cb04a');
-    rect(ctx, x, ground + depth, 1, 1, '#22452c');
-    if (r > 0.8) rect(ctx, x, ground - 1 - Math.round((r - 0.8) * 10), 1, 3, r > 0.92 ? '#93cc5a' : '#4f9343');
-    if (r < 0.05) rect(ctx, x, ground + 8 + Math.round(r * 300), 3, 2, '#5b4a45');
-    if (hash(x, 1, 22) > 0.985) rect(ctx, x, ground - 4, 2, 2, ['#ffd84a', '#f5f1ff', '#ff8a7a'][x % 3]);
+    const tuft = hash(x >> 2, 0, 21);
+    const depth = 6 + Math.round(Math.sin(x / 4) * 1.5 + tuft * 3);
+    rect(ctx, x, ground, 1, depth + 2, '#303040');
+    rect(ctx, x, ground, 1, depth, '#19705a');
+    rect(ctx, x, ground, 1, depth - 2, '#62bd45');
+    rect(ctx, x, ground, 1, 2, '#c5ef57');
+    if (hash(x, 3, 8) > 0.78) rect(ctx, x, ground - 2, 1, 3, '#97dd44');
+    if (hash(x, 1, 22) > 0.977) flower(ctx, x, ground - 5, x % 2 ? '#fffbc4' : '#ff9aba');
   }
 }
 
@@ -37,23 +53,150 @@ function banner(ctx: Ctx, x: number, y: number, h: number) {
   }
 }
 
+// The gatehouse and its tiled spires share a warm limestone palette.
+const IVORY: Ramp = ['#644562', '#ad7873', '#e6b384', '#ffda96', '#fff3c5'];
+const TILE = ['#302c5c', '#334680', '#2a74ab', '#1fadc1', '#60e0ce', '#bbffe4'];
+
+function spire(ctx: Ctx, x: number, y: number, r: number) {
+  const height = r * 2;
+  const peak = y - height;
+  rect(ctx, x - 1, peak - 14, 2, 17, '#682e4e');
+  rect(ctx, x, peak - 14, 1, 17, GOLD);
+  // A little forked pennant with a gold stitch along its top.
+  for (let i = 1; i < 17; i++) {
+    const top = peak - 13 + Math.round(Math.sin(i / 3));
+    const bite = Math.max(0, i - 12);
+    rect(ctx, x + i, top, 1, 8 - bite, '#962449');
+    rect(ctx, x + i, top, 1, 6 - bite, '#f5484c');
+    rect(ctx, x + i, top, 1, 1, '#ffae54');
+    if (bite) rect(ctx, x + i, top + 4 + bite, 1, 5 - bite, '#c93253');
+  }
+  for (let row = 0; row <= height; row++) {
+    const half = Math.round(1 + (row / height) ** 1.55 * r);
+    const seam = row % 5 === 4 ? 1 : 0;
+    rect(ctx, x - half - 1, peak + row, 2 * half + 3, 1, TILE[0]);
+    rect(ctx, x - half, peak + row, 2 * half + 1, 1, TILE[2 - seam]);
+    rect(ctx, x - Math.floor(half * 0.22), peak + row, half + 1, 1, TILE[3 - seam]);
+    rect(ctx, x + Math.floor(half * 0.3), peak + row, Math.ceil(half * 0.45), 1, TILE[4 - seam]);
+    rect(ctx, x + half, peak + row, 1, 1, TILE[5]);
+  }
+  rect(ctx, x - r - 2, y + 1, r * 2 + 5, 3, TILE[0]);
+  rect(ctx, x - r - 1, y + 1, r * 2 + 3, 1, GOLD);
+  rect(ctx, x - 1, peak - 3, 3, 5, GOLD);
+  rect(ctx, x - 2, peak - 2, 5, 3, GOLD);
+  rect(ctx, x, peak - 2, 2, 2, '#fffbc5');
+}
+
+const TURRET_OFFSET = 107;
+const WINDOWS = [54, 21];
+const ARENA_TREE = zoneX('arena') - 252;
+const LAKE_TREE = zoneX('wilds') - 132;
+
+/** Only the windows and windblown petals change after the scenery is built. */
+export function paintGarden(ctx: Ctx, left: number, g: number, time: number, night: number) {
+  for (const tree of [ARENA_TREE, LAKE_TREE]) {
+    const cx = tree - left;
+    if (cx < -80 || cx > ctx.canvas.width + 80) continue;
+    for (let i = 0; i < 9; i++) {
+      const t = (hash(i, tree) + time * (0.1 + hash(i, 1) * 0.09)) % 1;
+      const x = cx + (hash(i, 4) - 0.5) * 62 + 24 * t + Math.sin(i + t * 11) * 6;
+      const y = g - 59 + t * 58;
+      ctx.globalAlpha = Math.min(1, t * 6, (1 - t) * 8) * (1 - night * 0.38);
+      rect(ctx, x, y, 2, 1, '#fff8e8');
+      rect(ctx, x + Math.round(Math.cos(t * 19)), y + 1, 2, 1, '#ff99b3');
+    }
+  }
+  ctx.globalAlpha = night;
+  if (night > 0) for (const side of [-1, 1]) {
+    const x = zoneX('arena') + TURRET_OFFSET * side - left;
+    if (x < -24 || x > ctx.canvas.width + 24) continue;
+    for (const offset of WINDOWS) {
+      const y = g - offset;
+      const glow = ctx.createRadialGradient(x, y - 7, 1, x, y - 7, 20);
+      glow.addColorStop(0, '#ffbd4a9f');
+      glow.addColorStop(1, '#ff7e4200');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 20, y - 27, 40, 40);
+      arch(ctx, x - 4, y - 14, 8, 13, '#ff9b32');
+      rect(ctx, x - 3, y - 11, 6, 10, '#fff09e');
+      rect(ctx, x, y - 14, 1, 13, '#9b5045');
+      rect(ctx, x - 4, y - 8, 8, 1, '#9b5045');
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function turret(ctx: Ctx, x: number, g: number) {
+  bricks(ctx, x - 12, g - 85, 25, 85, IVORY);
+  rect(ctx, x - 12, g - 85, 4, 85, '#783c6155');
+  rect(ctx, x + 10, g - 85, 2, 85, IVORY[4]);
+  for (const offset of WINDOWS) {
+    arch(ctx, x - 4, g - offset - 14, 8, 13, TILE[0], IVORY[4]);
+    rect(ctx, x - 3, g - offset - 10, 6, 9, TILE[2]);
+    rect(ctx, x - 3, g - offset - 8, 6, 7, TILE[4]);
+    rect(ctx, x, g - offset - 13, 1, 12, IVORY[4]);
+    rect(ctx, x - 4, g - offset - 8, 8, 1, IVORY[4]);
+    rect(ctx, x - 7, g - offset - 1, 15, 2, IVORY[4]);
+    rect(ctx, x - 7, g - offset + 1, 15, 2, IVORY[0]);
+  }
+  rect(ctx, x - 14, g - 78, 29, 4, IVORY[1]);
+  rect(ctx, x - 14, g - 78, 29, 2, IVORY[4]);
+  spire(ctx, x, g - 86, 17);
+  vine(ctx, x + 8, g - 77, 18);
+  vine(ctx, x + 11, g - 77, 9);
+}
+
+// Projecting caps cast a narrow shadow across the wall below.
+function parapet(ctx: Ctx, x: number, y: number, width: number) {
+  battlements(ctx, x, y, width, IVORY);
+  rect(ctx, x - 1, y, width + 2, 1, '#ffdf9f');
+  rect(ctx, x - 1, y + 1, width + 2, 2, IVORY[2]);
+  rect(ctx, x, y + 3, width, 2, '#43253c99');
+  for (let offset = 0; offset < width - 5; offset += 10) {
+    rect(ctx, x + offset, y + 5, 5, 2, '#43253c58');
+    rect(ctx, x + offset + 5, y - 5, 1, 5, IVORY[4]);
+  }
+}
+
 function arena(ctx: Ctx, g: number) {
   const x = zoneX('arena');
-  paving(ctx, x - 190, x + 190, g, SAND);
-  bricks(ctx, x - 156, g - 42, 312, 42, SAND);
-  battlements(ctx, x - 156, g - 42, 312, SAND);
-  bricks(ctx, x - 104, g - 78, 208, 78, SAND);
-  battlements(ctx, x - 104, g - 78, 208, SAND);
-  for (let i = -4; i <= 4; i++) if (i) arch(ctx, x + i * 22 - 5, g - 68, 11, 17, VOID, SAND[4]);
+  orchardTree(ctx, ARENA_TREE, g, 86, 19, 'spring');
+  orchardTree(ctx, x + 236, g, 94, 25, 'summer');
+  paving(ctx, x - 174, x + 174, g, IVORY);
+  bricks(ctx, x - 156, g - 42, 312, 42, IVORY);
+  parapet(ctx, x - 156, g - 42, 312);
+  bricks(ctx, x - 104, g - 78, 208, 78, IVORY);
+  parapet(ctx, x - 104, g - 78, 208);
+  for (let i = -4; i <= 4; i++) if (i) arch(ctx, x + i * 22 - 5, g - 68, 11, 17, VOID, IVORY[4]);
+  rect(ctx, x - 104, g - 51, 208, 2, IVORY[3]);
+  rect(ctx, x - 104, g - 49, 208, 3, '#41233685');
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 2; i++) arch(ctx, x + side * (124 + i * 18) - 5, g - 30, 11, 20, VOID, SAND[4]);
-    bricks(ctx, x + side * 34 - 9, g - 100, 18, 100, SAND);
-    battlements(ctx, x + side * 34 - 9, g - 100, 18, SAND);
+    for (let i = 0; i < 2; i++) arch(ctx, x + side * (124 + i * 18) - 5, g - 30, 11, 20, VOID, IVORY[4]);
+    const tower = x + side * 34 - 9;
+    for (let depth = 0; depth < 78; depth++) {
+      const shade = Math.min(18, Math.floor(depth / 2));
+      rect(ctx, tower - shade, g - 78 + depth, shade, 1, '#35194066');
+    }
+    bricks(ctx, tower, g - 100, 18, 100, IVORY);
+    rect(ctx, tower, g - 100, 4, 100, '#38173556');
+    rect(ctx, tower + 16, g - 100, 2, 100, '#ffdb9199');
+    parapet(ctx, tower, g - 100, 18);
+    spire(ctx, tower + 9, g - 106, 12);
     banner(ctx, x + side * 34 - 6, g - 88, 26);
     banner(ctx, x + side * 88 - 6, g - 46, 22);
+    turret(ctx, x + side * TURRET_OFFSET, g);
+    for (const offset of [48, 52, 56, 91, 95, 148, 151]) {
+      const length = 5 + Math.round(hash(offset, side) * 13);
+      vine(ctx, x + side * offset, g - (offset < 100 ? 77 : 41), length);
+    }
+    for (let i = 0; i < 8; i++) shrub(ctx, x + side * (145 + i * 12), g, 8 + i % 4);
   }
-  bricks(ctx, x - 25, g - 88, 50, 88, SAND);
-  arch(ctx, x - 17, g - 48, 34, 48, VOID, SAND[4]);
+  bricks(ctx, x - 25, g - 88, 50, 88, IVORY);
+  parapet(ctx, x - 25, g - 88, 50);
+  arch(ctx, x - 20, g - 51, 40, 51, IVORY[1], IVORY[3]);
+  arch(ctx, x - 17, g - 48, 34, 48, VOID, IVORY[4]);
+  rect(ctx, x - 3, g - 53, 6, 6, IVORY[3]);
+  rect(ctx, x - 2, g - 53, 5, 1, IVORY[4]);
   // Portcullis.
   for (let i = -12; i <= 12; i += 6) rect(ctx, x + i, g - 44 + Math.abs(i) / 3, 2, 18, '#4c4a66');
   rect(ctx, x - 15, g - 34, 30, 2, '#4c4a66');
@@ -66,7 +209,7 @@ function arena(ctx: Ctx, g: number) {
 
 function wilds(ctx: Ctx, g: number) {
   const x = zoneX('wilds');
-  pine(ctx, x - 118, g + 1, 92, 3);
+  orchardTree(ctx, LAKE_TREE, g + 1, 98, 3, 'spring');
   pine(ctx, x - 92, g + 1, 66, 8);
   autumnTree(ctx, x + 116, g + 1, 78, 5);
   pine(ctx, x + 146, g + 1, 84, 12);
@@ -160,6 +303,17 @@ export function paintLandmarks(ctx: Ctx, ground: number, height: number) {
   terrain(ctx, ground, height);
   for (const paint of [arena, wilds, forge, village, frontier, camp]) paint(ctx, ground);
   for (const scene of SCENES) scene.paintLandmark(ctx, ground);
+  // Bake cool ambient shadow into the foot of the buildings and terrain.
+  const shade = ctx.createLinearGradient(0, ground - 72, 0, ground + 14);
+  shade.addColorStop(0, '#26193900');
+  shade.addColorStop(0.8, '#29174655');
+  shade.addColorStop(0.84, '#29174666');
+  shade.addColorStop(0.85, '#1b133700');
+  shade.addColorStop(1, '#1b13374a');
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, ground - 72, WORLD_WIDTH, height - ground + 72);
+  ctx.globalCompositeOperation = 'source-over';
 }
 
 /** Lamps light up one after another while the reader scrolls through a section. */

@@ -590,7 +590,7 @@
   }
 
   .sound-invite {
-    @apply mx-auto flex w-full max-w-sm items-center justify-center gap-2 self-start text-left lg:w-full lg:-translate-x-7 lg:flex-col lg:justify-start lg:gap-0 lg:text-center;
+    @apply mx-auto flex w-full min-w-0 max-w-sm items-center justify-center gap-2 self-start text-left lg:w-full lg:-translate-x-7 lg:flex-col lg:justify-start lg:gap-0 lg:text-center;
   }
 
   .sound-balloon {
@@ -643,8 +643,171 @@
     @apply border-highlight;
   }
 
-  .slot:active img {
-    transform: scale(0.8);
+  /* Leave room on all four edges, including when the secrets list is open. */
+  #skills {
+    container-type: inline-size;
+    overflow-x: clip;
+  }
+
+  .inventory-frame {
+    --gutter: clamp(58px, 12cqi, 94px);
+    width: min(720px, 100% - 2 * var(--gutter));
+    margin-block: 120px;
+  }
+
+  .tech-cluster {
+    position: absolute;
+    display: flex;
+    gap: 5px;
+    inset-inline: -40px;
+  }
+
+  .tech-cluster > .animate-float {
+    --bubble: max(36px, clamp(40px, 7cqi, 55px) - var(--shrink));
+    flex: var(--weight) 0 auto;
+  }
+
+  .tech-cluster .tech-float {
+    margin-inline: auto;
+  }
+
+  .inventory-frame .slot {
+    padding-inline: 0;
+    letter-spacing: -0.02em;
+  }
+
+  @container (max-width: 899px) {
+    .inventory-frame .pixel-panel {
+      padding-inline: 12px;
+    }
+
+    .inventory-frame ul {
+      column-gap: 4px;
+    }
+  }
+
+  .tech-cluster .logo-tile {
+    width: min(40px, var(--bubble) - 10px);
+    height: min(40px, var(--bubble) - 10px);
+  }
+
+  .tech-cluster[data-side="top"] {
+    bottom: 100%;
+    align-items: end;
+  }
+
+  .tech-cluster[data-side="top"] > div {
+    translate: 0 calc(-16px - (21px + var(--shrink)) * var(--offset));
+  }
+
+  .tech-cluster[data-side="bottom"] {
+    top: 100%;
+    align-items: start;
+  }
+
+  .tech-cluster[data-side="bottom"] > div {
+    translate: 0 calc(24px + (17px + var(--shrink)) * var(--offset));
+  }
+
+  .tech-cluster:is([data-side="left"], [data-side="right"]) {
+    inset: 0 auto;
+    width: min(176px, (100cqi - 100%) / 2);
+    padding: 48px 11px 16px;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .tech-cluster[data-side="left"] { right: 100%; }
+  .tech-cluster[data-side="right"] { left: 100%; }
+
+  .tech-cluster:is([data-side="left"], [data-side="right"]) .tech-float {
+    top: 50%;
+    left: calc((100% - var(--bubble)) * var(--offset));
+    margin: 0;
+    translate: 0 -50%;
+  }
+
+  @container (max-width: 799px) {
+    .tech-cluster .animate-marker {
+      display: none;
+    }
+  }
+
+  .tech-float, .tech-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+
+  .tech-float {
+    pointer-events: auto;
+  }
+
+  .tech-shell {
+    display: grid;
+    place-items: center;
+  }
+
+  /* A faceted glass edge with the same white backing as the inventory logos. */
+  .tech-float .tech-shell {
+    width: var(--bubble);
+    height: var(--bubble);
+    background: radial-gradient(circle at 35% 25%, white 6%, #dcffff 30%, #85eaff 59%, #438bdc 75%);
+    border: 3px solid #203161;
+    border-radius: 50%;
+    box-shadow: inset 0 3px white, inset 0 -4px #457fc9, 0 3px #19274e88;
+  }
+
+  .tech-float .tech-shell::before {
+    content: "";
+    position: absolute;
+    top: 20%;
+    left: 14%;
+    width: 4px;
+    height: 7px;
+    background: white;
+    box-shadow: 4px -4px white, calc(var(--bubble) * 0.66) calc(var(--bubble) * 0.36) white;
+  }
+
+  .tech-float .logo-tile {
+    border-radius: 50%;
+    padding: 5px;
+  }
+
+  .tech-float:hover .tech-shell {
+    border-color: #ffe783;
+  }
+
+  .tech-icon:has(.bubble-burst) {
+    z-index: 1;
+  }
+
+  .bubble-burst {
+    position: absolute;
+    width: 200%;
+    max-width: none;
+    pointer-events: none;
+    filter: drop-shadow(0 2px #167abc) drop-shadow(1px 0 #215192);
+  }
+
+  .bubble-rim, .bubble-drops {
+    transform-origin: center;
+  }
+
+  .bubble-rim {
+    animation: bubble-ring 230ms steps(6) both;
+  }
+
+  .bubble-drops {
+    animation: bubble-spray 360ms 50ms steps(8) both;
+  }
+
+  .tech-shell.popping {
+    animation: inventory-pop 430ms steps(9) both;
+  }
+
+  .tech-float .popping {
+    animation: floating-pop 1.4s steps(8) both;
   }
 
   /* Printed photo with a thick white border, pinned at a slight angle. */
@@ -1119,19 +1282,39 @@
   35%, 65% { transform: scale(1); opacity: 1; }
 }
 
-@keyframes pop {
-  0% { transform: scale(1); }
-  25% { transform: scale(1.35); }
-  45%, 85% { transform: scale(0); }
-  100% { transform: scale(1); }
+@keyframes bubble-ring {
+  from { transform: scale(0.56); }
+  50% { transform: scale(0.85); opacity: 1; }
+  to { transform: scale(1.1); opacity: 0; }
+}
+
+@keyframes bubble-spray {
+  from { transform: scale(0.55); opacity: 0; }
+  25% { opacity: 1; }
+  65% { transform: scale(1); opacity: 1; }
+  to { transform: translateY(6px) scale(1.12); opacity: 0; }
+}
+
+@keyframes inventory-pop {
+  14% { transform: scale(1.15); }
+  35% { transform: scale(0.45); }
+  75% { transform: scale(1.08); }
+}
+
+@keyframes floating-pop {
+  0%, 100% { transform: scale(1); }
+  4% { transform: scale(1.12); }
+  11%, 82% { transform: scale(0); }
+  96% { transform: scale(1.08); }
+}
+
+@keyframes bubble-fade {
+  from { opacity: 0.4; }
+  to { opacity: 1; }
 }
 
 .animate-float {
   animation: float 6s ease-in-out infinite;
-}
-
-.animate-pop {
-  animation: pop 1.4s steps(12) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1148,7 +1331,15 @@
     opacity: 1;
   }
 
-  .animate-float, .animate-pop, .animate-wave, .animate-marker, .animate-hop, .cue-hand, .scroll-wheel, .scroll-swipe {
+  .tech-shell.popping, .tech-float .popping {
+    animation: bubble-fade 180ms linear;
+  }
+
+  .bubble-burst {
+    display: none;
+  }
+
+  .animate-float, .animate-wave, .animate-marker, .animate-hop, .cue-hand, .scroll-wheel, .scroll-swipe {
     animation: none;
   }
 

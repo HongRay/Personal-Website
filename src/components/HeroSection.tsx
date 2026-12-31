@@ -26,7 +26,7 @@ const HeroSection = () => (
           />
         </div>
         <p className="world-text mt-3 text-lg font-medium">
-          Application engineer by day, lead founding engineer of DT Terminal, and king of a few slimes.
+          Application engineer by day, lead founding engineer of DT Terminal, and guardian of a few slimes.
         </p>
       </div>
       <SoundInvite className="lg:col-start-2 lg:row-span-2 lg:row-start-1" />

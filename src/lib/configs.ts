@@ -32,36 +32,6 @@ export const techIcons = [
   { name: 'numpy', icon: '/icons/numpy.svg', delay: '3.3s', duration: '4.2s' },
 ];
 
-/** Two clusters of floating icons either side of the inventory, in the order of techIcons. */
-export const positions = [
-  { left: '3%', top: '12%' },
-  { left: '93%', top: '10%' },
-  { left: '13%', top: '7%' },
-  { left: '83%', top: '10%' },
-  { left: '7%', top: '25%' },
-  { left: '89%', top: '23%' },
-  { left: '17%', top: '20%' },
-  { left: '79%', top: '23%' },
-  { left: '2%', top: '39%' },
-  { left: '94%', top: '37%' },
-  { left: '12%', top: '36%' },
-  { left: '84%', top: '39%' },
-  { left: '6%', top: '53%' },
-  { left: '90%', top: '51%' },
-  { left: '16%', top: '50%' },
-  { left: '80%', top: '53%' },
-  { left: '2%', top: '67%' },
-  { left: '94%', top: '65%' },
-  { left: '12%', top: '65%' },
-  { left: '84%', top: '68%' },
-  { left: '7%', top: '80%' },
-  { left: '89%', top: '78%' },
-  { left: '17%', top: '79%' },
-  { left: '79%', top: '82%' },
-  { left: '36%', top: '4%' },
-  { left: '58%', top: '5%' },
-];
-
 export const techStacks = [
   {
     category: 'Frontend',

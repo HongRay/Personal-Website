@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Badge, Photo } from '@/lib/information/photos';
 import { KING_HEIGHT, KING_WIDTH, kingFrame } from '@/lib/world/king';
+import { drawSwords, SWORD_REACH } from '@/lib/world/swords';
 import { cn } from '@/lib/utils';
 import Pixels from './world/Pixels';
 
@@ -18,16 +19,22 @@ const KingPortrait = () => {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    ref.current?.getContext('2d')?.drawImage(kingFrame('cheer', 0), 0, 0);
+    const ctx = ref.current?.getContext('2d');
+    if (!ctx) return;
+    ctx.save();
+    ctx.translate(SWORD_REACH, 0);
+    drawSwords(ctx, 0);
+    ctx.drawImage(kingFrame('idle', 0), -KING_WIDTH / 2, 0);
+    ctx.restore();
   }, []);
 
   return (
     <canvas
       ref={ref}
-      width={KING_WIDTH}
+      width={SWORD_REACH * 2}
       height={KING_HEIGHT}
       aria-hidden="true"
-      className="h-full w-full bg-[#8cc8f5] object-contain [image-rendering:pixelated]"
+      className="h-full w-full bg-[#38468d] object-contain [image-rendering:pixelated]"
     />
   );
 };

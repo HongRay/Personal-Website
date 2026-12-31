@@ -12,7 +12,6 @@ export interface World {
   toggleSound: () => void;
   poke: (id: ToyId) => void;
   cast: (spell: SpellId) => void;
-  burstAt: (clientX: number, clientY: number) => void;
 }
 
 export const WorldContext = createContext<World | null>(null);

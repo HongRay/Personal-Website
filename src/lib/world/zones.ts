@@ -44,7 +44,7 @@ export const zoneIndexAt = (worldX: number) => {
 export type Sky = readonly [string, string, string];
 
 export const NIGHT_SKIES: Record<ZoneId, Sky> = {
-  arena: ['#0a0d2c', '#29296b', '#a4527e'],
+  arena: ['#101341', '#4e389e', '#ff8796'],
   wilds: ['#081130', '#17305f', '#4e74a8'],
   tower: ['#050a28', '#112c74', '#2f83cc'],
   keep: ['#041420', '#083a47', '#1f8a78'],
@@ -56,8 +56,8 @@ export const NIGHT_SKIES: Record<ZoneId, Sky> = {
 };
 
 export const DAY_SKIES: Record<ZoneId, Sky> = {
-  arena: ['#2f6fcf', '#74b1ee', '#f9dcae'],
-  wilds: ['#3c86d8', '#92c8ef', '#e3f2dc'],
+  arena: ['#2764c5', '#65ccfa', '#fff2bf'],
+  wilds: ['#3379cf', '#86ddfa', '#fffac9'],
   tower: ['#2273d8', '#70bdf4', '#cdf2fa'],
   keep: ['#1f8a9f', '#7acfc4', '#dcf3d2'],
   academy: ['#6590da', '#ebbdb6', '#fddd9e'],

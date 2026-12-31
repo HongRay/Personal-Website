@@ -1,3 +1,4 @@
+import { SWORD_REACH } from './swords';
 import { WORLD_WIDTH, ZoneId, zoneX } from './zones';
 
 /** A page section and the zone it is staged in. Offsets are document pixels. */
@@ -42,13 +43,21 @@ export const panelEdge = (viewportWidth: number) =>
   (Math.min(672, viewportWidth / 2) - (viewportWidth < 1600 ? 80 : 48) + 16) / viewportWidth;
 
 /** The king stands this far to the right of the middle slime. */
-export const KING_GAP = 37;
+export const KING_GAP = 74;
 /** Realm pixels from the middle slime to the middle of the whole group. */
-const GROUP_CENTRE = 7.5;
+const GROUP_CENTRE = (KING_GAP - 22) / 2;
 
-/** The characters walk in place in the middle of the screen, from the first section to the last, while the world passes. */
-const partyAt = (viewportWidth: number, viewportHeight: number) =>
-  0.5 - GROUP_CENTRE / realmSize(viewportWidth, viewportHeight).width;
+/** Centre the group, shifting just enough to clear the section's side panel. */
+function partyAt(viewportWidth: number, viewportHeight: number, focus: number) {
+  const { width } = realmSize(viewportWidth, viewportHeight);
+  const centre = Math.min(0.5 - GROUP_CENTRE / width, 1 - (KING_GAP + SWORD_REACH) / width);
+  if (viewportWidth < WIDE_SCREEN || Math.abs(focus - 0.5) < 0.15) return centre;
+  const edge = panelEdge(viewportWidth);
+  // Allow for the outer blade on the right and the outer slime on the left.
+  return focus < 0.5
+    ? Math.min(centre, 1 - edge - (KING_GAP + SWORD_REACH) / width)
+    : Math.max(centre, edge + 36 / width);
+}
 
 /** How far the camera travels either side of a landmark while its section is read, in realm pixels. */
 const DRIFT = 65;
@@ -150,7 +159,7 @@ export function cameraFor(sections: StagedSection[], scrollY: number, viewportWi
   return {
     worldX: along(path.worldX, eye),
     left: along(path.left, eye),
-    party: partyAt(viewportWidth, viewportHeight),
+    party: partyAt(viewportWidth, viewportHeight, section.focus),
     zone: section.zone,
     focus: section.focus,
     progress: Math.min(1, Math.max(0, (eye - section.top) / section.height)),

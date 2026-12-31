@@ -1,8 +1,10 @@
+import { lightRays, paintClouds, paintLight, paintMotes } from './atmosphere';
 import { CameraTarget, KING_GAP, panelEdge, realmSize, WIDE_SCREEN } from './camera';
 import { bayer, createSurface, Ctx, hash, hexToRgb, lerp, mixRgb, rect, rgbCss } from './draw';
 import { Effect, EffectLayer, EffectName, EffectOptions, PALETTES, spawnEffect } from './effects';
-import { buildLamps, LAKE_DEPTH, lakeHalfWidth, paintLandmarks } from './landmarks';
-import { King } from './king';
+import { buildLamps, LAKE_DEPTH, lakeHalfWidth, paintGarden, paintLandmarks } from './landmarks';
+import { King, KING_HEIGHT } from './king';
+import { SWORD_REACH } from './swords';
 import { ARROW_HEIGHT, CLICK_LABEL, drawArrow, drawLabel, labelHeight, labelWidth } from './marker';
 import { buildBackdrop, Layer, NEAR_PARALLAX } from './scenery';
 import { SCENES } from './scenes';
@@ -72,6 +74,7 @@ export class WorldEngine {
   private height = 0;
   private scale = 3;
   private ground = 0;
+  private rays!: Path2D;
 
   private layers: Layer[] = [];
   private landmarks!: HTMLCanvasElement;
@@ -194,12 +197,6 @@ export class WorldEngine {
     this.wake(1);
   }
 
-  /** Bursts sparks at a point on the page, for toys that live in the DOM. */
-  burstAt(clientX: number, clientY: number) {
-    const [x, y] = this.toWorld(clientX, clientY);
-    this.spark(x, y);
-  }
-
   cast(spell: SpellId) {
     this.castSpell(spell);
     this.wake(8);
@@ -231,6 +228,7 @@ export class WorldEngine {
     this.labels.style.height = `${this.labels.height * LABEL_SCALE}px`;
     this.ground = height - Math.round(Math.max(44, 132 / scale));
 
+    this.rays = lightRays(this.ground);
     this.layers = buildBackdrop(width, height, this.ground, WORLD_WIDTH - width);
     const [landmarks, ctx] = createSurface(WORLD_WIDTH, height);
     paintLandmarks(ctx, this.ground, height);
@@ -274,7 +272,9 @@ export class WorldEngine {
     const travelled = index / (ZONE_IDS.length - 1);
     const from = Math.floor(index);
     const across = lerp(ORB_PATH[from], ORB_PATH[Math.min(from + 1, ORB_PATH.length - 1)], index - from);
-    return [this.width * across, 46 + Math.sin(travelled * Math.PI) * -6];
+    const x = Math.max(21, Math.min(this.width - 21, this.width * across));
+    const y = Math.max(MENU_HEIGHT / this.scale + 21, 46 - Math.sin(travelled * Math.PI) * 6);
+    return [x, y];
   }
 
   private toyAt(x: number, y: number): ToyId | null {
@@ -759,13 +759,25 @@ export class WorldEngine {
     if (this.shake > 0) ctx.translate(0, Math.round((Math.random() - 0.5) * this.shake * 14));
 
     for (const layer of this.layers) {
+      if (layer.parallax === NEAR_PARALLAX) {
+        const [cx, cy] = this.orbPosition();
+        paintLight(ctx, this.rays, Math.round(cx), Math.round(cy), this.ground, this.night);
+      }
       const haze = lerp(layer.haze.day, layer.haze.night, this.night);
-      this.paintTinted(layer.canvas, Math.round(this.left * layer.parallax), mixRgb(horizon, NIGHT_TINT, this.night * 0.6), haze);
+      this.paintTinted(layer.canvas, Math.round(this.left * layer.parallax), mixRgb(horizon, NIGHT_TINT, this.night * 0.8), haze);
     }
+    paintMotes(ctx, this.left, this.ground, this.options.reducedMotion ? 0 : this.time, this.night);
     this.paintScenes('paintBehind');
-    this.paintTinted(this.landmarks, this.left, mixRgb(horizon, NIGHT_TINT, 0.75), this.night * 0.4);
+    this.paintTinted(this.landmarks, this.left, mixRgb(horizon, NIGHT_TINT, 0.93), this.night * 0.53);
 
+    paintGarden(ctx, this.left, this.ground, this.options.reducedMotion ? 0 : this.time, this.night);
     this.paintWater();
+    if (this.night > 0) {
+      for (const { options } of this.torches) {
+        if (this.inView(options.x, 42))
+          this.glow(options.x - this.left, this.ground - 65, 42, '#ff8333', this.night * 0.28);
+      }
+    }
     this.paintLamps();
     this.paintToys();
     this.paintScenes('paintFront');
@@ -777,19 +789,17 @@ export class WorldEngine {
     this.paintRings();
     this.king.draw(ctx, this.left, this.ground);
     for (const slime of this.slimes) slime.draw(ctx, this.left);
-    this.paintMarkers();
     this.paintWeather(width, height);
+    let bubble: ReturnType<typeof drawBubble> | undefined;
     if (this.time < this.speech.until) {
       const { from, to } = this.speechRoom();
-      const bubble = drawBubble(ctx, this.speech.text, Math.round(this.king.x - this.left), this.ground - 56, width * from, width * to);
-      // Labels sit on a layer above, so cut them away where he is speaking.
-      const k = this.scale / LABEL_SCALE;
-      this.labels.getContext('2d')!.clearRect(bubble.left * k, bubble.top * k, bubble.width * k, bubble.height * k);
+      bubble = drawBubble(ctx, this.speech.text, Math.round(this.king.x - this.left), this.king.top(this.ground) - 2, width * from, width * to);
     }
+    this.paintMarkers(bubble);
   }
 
   /** A bouncing, labelled arrow over everything that reacts to a click. */
-  private paintMarkers() {
+  private paintMarkers(bubble?: ReturnType<typeof drawBubble>) {
     const labelCtx = this.labels.getContext('2d')!;
     labelCtx.clearRect(0, 0, this.labels.width, this.labels.height);
     const spots: { x: number; top: number; bottom: number; text?: string }[] = [];
@@ -808,13 +818,14 @@ export class WorldEngine {
     const leader = this.slimes[0];
     if (!leader.held && !this.walking && !this.introInTheWay()) spots.push({ x: leader.x - this.left, top: this.ground - 26 * leader.scale, bottom: this.ground, text: 'DRAG AND THROW\nME AROUND' });
     // His speech bubble takes the same spot, so he shows one or the other.
-    if (this.time > this.speech.until && !this.walking && !this.introInTheWay()) spots.push({ x: this.king.x - this.left, top: this.ground - 57, bottom: this.ground });
+    if (this.time > this.speech.until && !this.walking && !this.introInTheWay()) spots.push({ x: this.king.x - this.left, top: this.king.top(this.ground) - 2, bottom: this.ground });
 
     const menu = MENU_HEIGHT / this.scale;
     const bounce = Math.round(Math.sin(this.time * 5) * 2);
     // Label pixels are finer than the realm's: k converts realm pixels to label pixels.
     const k = this.scale / LABEL_SCALE;
-    const placed: { x: number; y: number; width: number; height: number }[] = [];
+    // Keep arrows and their labels clear of his head, even over a toy.
+    const placed = [{ x: this.king.x - this.left, y: this.king.top(this.ground) - 2, width: SWORD_REACH * 2, height: KING_HEIGHT }];
     for (const { x, top, bottom, text = CLICK_LABEL } of spots) {
       if (x < -8 || x > this.width + 8) continue;
       const words = (labelHeight(text) + 1) / k;
@@ -826,6 +837,9 @@ export class WorldEngine {
       let y = flipped ? bottom + 4 : top - height - 2;
       const step = flipped ? 1 : -1;
       while (placed.some((other) => Math.abs(other.x - labelX) < (other.width + width) / 2 + 2 && y < other.y + other.height && other.y < y + height)) y += step;
+      // Hide the whole prompt while the bubble covers it, including its arrow.
+      if (bubble && labelX + width / 2 > bubble.left && labelX - width / 2 < bubble.left + bubble.width
+        && y + height + 2 > bubble.top && y - 2 < bubble.top + bubble.height + 5) continue;
       placed.push({ x: labelX, y, width, height });
       const arrowTop = Math.round(flipped ? y : y + words) + bounce;
       drawArrow(this.ctx, Math.round(x), arrowTop, flipped);
@@ -862,7 +876,7 @@ export class WorldEngine {
     if (key !== this.sky.key) {
       this.sky.key = key;
       const pixels = new Uint32Array(this.sky.image.data.buffer);
-      const bands = 14;
+      const bands = 24;
       const colors = Array.from({ length: bands + 1 }, (_, b) => {
         const u = b / bands;
         const c = u < 0.55 ? mixRgb(stops[0], stops[1], u / 0.55) : mixRgb(stops[1], stops[2], (u - 0.55) / 0.45);
@@ -888,34 +902,33 @@ export class WorldEngine {
       }
       ctx.globalAlpha = 1;
     }
+    paintClouds(ctx, width, this.ground, this.time, this.left, stops[1], night);
     this.paintOrb();
-    this.paintClouds(mixRgb(stops[1], [255, 255, 255], lerp(0.75, 0.16, night)), mixRgb(stops[1], stops[2], 0.5));
     return stops[2];
   }
 
   private paintOrb() {
-    const { ctx, night } = this;
     const [cx, cy] = this.orbPosition().map(Math.round);
-    const isMoon = night > 0.5;
-    const r = 12;
-    this.glow(cx, cy, 34, isMoon ? '#9db4ff' : '#ffe79a', 0.3);
-    for (let y = -r; y <= r; y++) {
-      const s = Math.round(Math.sqrt(r * r - y * y));
-      rect(ctx, cx - s, cy + y, s * 2, 1, isMoon ? '#d9e0f7' : '#ffd84a');
-      rect(ctx, cx - s, cy + y, Math.round(s * 1.2), 1, isMoon ? '#f4f6ff' : '#fff0a0');
-    }
-    if (isMoon) for (const [dx, dy, s] of [[-5, -3, 4], [3, 3, 5], [2, -7, 3], [-4, 5, 2]]) rect(ctx, cx + dx, cy + dy, s, s - 1, '#b9c4e6');
-  }
-
-  private paintClouds(light: number[], shade: number[]) {
-    const span = this.width + 180;
-    for (let c = 0; c < 6; c++) {
-      const drift = this.time * (1.2 + hash(c, 1, 70) * 2) - this.left * (0.05 + c * 0.012);
-      const x = Math.round((((hash(c, 2, 70) * span + drift) % span) + span) % span) - 90;
-      const y = Math.round(26 + hash(c, 3, 70) * this.ground * 0.36);
-      for (let row = 0; row < 4; row++) {
-        const w = [18, 38, 58, 46][row] * (0.7 + hash(c, 4, 70) * 0.6);
-        rect(this.ctx, x - w / 2 + (row === 0 ? 6 : 0), y + row * 4, w, 4, rgbCss(row === 3 ? shade : light, 0.62));
+    const moon = this.night > 0.5;
+    this.glow(cx, cy, 36, moon ? '#88acff' : '#ffe279', 0.24);
+    const disc = (x: number, y: number, radius: number, color: string) => {
+      for (let row = -radius; row < radius; row++) {
+        const half = Math.round(Math.sqrt(radius ** 2 - (row + 0.5) ** 2));
+        rect(this.ctx, x - half, y + row, half * 2, 1, color);
+      }
+    };
+    disc(cx, cy, 13, moon ? '#92aedf' : '#ffae37');
+    disc(cx, cy - 1, 12, moon ? '#e4f5ff' : '#ffde61');
+    disc(cx, cy - 2, 10, moon ? '#f3f9ff' : '#fff7bc');
+    if (moon) {
+      for (const [dx, dy, r] of [[-6, 4, 3], [-3, 7, 1], [5, -6, 2], [7, -2, 1]])
+        disc(cx + dx, cy + dy, r, '#c8ddf7');
+    } else {
+      for (let i = 0; i < 8; i++) {
+        const dx = Math.cos(i * Math.PI / 4);
+        const dy = Math.sin(i * Math.PI / 4);
+        for (let s = 16; s < 20; s++)
+          rect(this.ctx, cx + dx * s - 1, cy + dy * s - 1, s < 19 ? 2 : 1, s < 19 ? 2 : 1, '#ffed94');
       }
     }
   }

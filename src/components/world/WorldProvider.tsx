@@ -146,7 +146,6 @@ const WorldProvider = ({ children }: { children: ReactNode }) => {
     },
     poke: (id) => engineRef.current?.poke(id),
     cast: (spell) => engineRef.current?.cast(spell),
-    burstAt: (x, y) => engineRef.current?.burstAt(x, y),
   }), [zone, found, latest, soundOn]);
 
   return (

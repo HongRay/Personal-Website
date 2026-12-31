@@ -1,48 +1,47 @@
-import { MouseEvent, useEffect, useRef, useState } from 'react';
-import { positions, techIcons } from '@/lib/configs';
-import ClickMarker from './ClickMarker';
-import { useWorld } from './world/world-context';
+import { CSSProperties, useState } from 'react';
+import { techIcons } from '@/lib/configs';
+import TechButton from './TechButton';
 
-const RESPAWN_MS = 1400;
+const edges = ['left', 'right', 'top', 'bottom'] as const;
 
-/** Tech icons that drift around the section and burst when clicked. */
-const AnimatedTechStack = () => {
-  const { burstAt } = useWorld();
-  const [popped, setPopped] = useState<ReadonlySet<string>>(new Set());
-  const timers = useRef<number[]>([]);
+function scatterBubbles() {
+  const icons = [...techIcons];
+  for (let i = icons.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [icons[i], icons[j]] = [icons[j], icons[i]];
+  }
 
-  useEffect(() => () => timers.current.forEach(window.clearTimeout), []);
+  // Give the taller sides the spare bubbles. Flex distributes only the free space,
+  // so even two close neighbours have room to float and remain clickable.
+  return edges.map((edge, index) => {
+    const bubbles = icons.filter((_, i) => i % edges.length === index).map(tech => ({
+      tech,
+      style: {
+        '--weight': 0.3 + Math.random() ** 2 * 3,
+        '--offset': Math.random(),
+        '--shrink': `${Math.floor(Math.random() * 12)}px`,
+        animationDelay: `-${tech.delay}`,
+        animationDuration: tech.duration,
+      } as CSSProperties,
+    }));
+    return { edge, bubbles };
+  });
+}
 
-  const pop = (event: MouseEvent, name: string) => {
-    burstAt(event.clientX, event.clientY);
-    setPopped((previous) => new Set(previous).add(name));
-    timers.current.push(window.setTimeout(() => {
-      setPopped((previous) => new Set([...previous].filter((other) => other !== name)));
-    }, RESPAWN_MS));
-  };
-
-  return (
-    <div className="absolute inset-0 hidden overflow-hidden lg:block" aria-hidden="true">
-      {techIcons.map((tech, index) => (
-        <div
-          key={tech.name}
-          className="absolute animate-float"
-          style={{ ...positions[index], animationDelay: `-${tech.delay}`, animationDuration: tech.duration }}
-        >
-          {!popped.has(tech.name) && <ClickMarker />}
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={(event) => pop(event, tech.name)}
-            title={tech.name}
-            className={`pointer-events-auto border-4 border-border bg-white p-1 ${popped.has(tech.name) ? 'animate-pop' : ''}`}
-          >
-            <img src={tech.icon} alt="" className="logo-tile" draggable={false} />
-          </button>
+export default function AnimatedTechStack() {
+  const [clusters] = useState(scatterBubbles);
+  return clusters.map(({ edge, bubbles }) => (
+    <div key={edge} className="tech-cluster" data-side={edge} aria-hidden="true">
+      {bubbles.map(({ tech, style }, index) => (
+        <div key={tech.name} className="animate-float" style={style}>
+          <TechButton
+            name={tech.name}
+            icon={tech.icon}
+            floating
+            showMarker={index === 0 && (edge === 'left' || edge === 'right')}
+          />
         </div>
       ))}
     </div>
-  );
-};
-
-export default AnimatedTechStack;
+  ));
+}
